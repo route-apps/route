@@ -14,7 +14,7 @@ function guardSafe(text, y, size) {
   if (y - size * 0.8 < SAFE_TOP || y + size * 0.25 > SAFE_BOTTOM) TEXT_WARN.add(`in a safe zone: "${text}"`);
 }
 // Warn when text is wider than the space it has
-function guardWidth(text, x, maxRight = W - SIDE) {
+function guardWidth(text, x, maxRight = W - 48) {
   if (x + ctx.measureText(text).width > maxRight + 1) TEXT_WARN.add(`too wide: "${text}"`);
 }
 
@@ -46,12 +46,13 @@ function slotRoll(t, words, starts, x, y, size, opt = {}) {
   font(opt.weight ?? 800, size); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = opt.color ?? INK;
   ctx.save();
   ctx.beginPath(); ctx.rect(0, y - size * 0.84, W, size * 1.08); ctx.clip();
-  if (i > 0 && raw < 1) { ctx.globalAlpha = 1 - raw; ctx.fillText(words[i - 1], x, y - lh * p); }
+  if (i > 0 && raw < 1) { ctx.globalAlpha = Math.pow(1 - raw, 3); ctx.fillText(words[i - 1], x, y - lh * p); }
   ctx.globalAlpha = lerp(0.25, 1, Math.min(1, raw * 1.4));
   ctx.fillText(words[i], x, y + lh * (1 - p));
   ctx.restore();
   guardWidth(words[i], x); guardSafe(words[i], y, size);
-  return { word: words[i], w: ctx.measureText(words[i]).width, index: i };
+  const w = ctx.measureText(words[i]).width, prevW = i > 0 ? ctx.measureText(words[i - 1]).width : w;
+  return { word: words[i], w, prevW, p: inOut(raw), index: i }; // p: eased roll progress, slow at first, for things that follow the word
 }
 
 // Underline that draws from left to right under a word
