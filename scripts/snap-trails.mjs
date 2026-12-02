@@ -1,7 +1,9 @@
 // One-off: snap hand-placed trail waypoints to real paths using the public BRouter service.
-// Writes src/snapped.json. DROP lists waypoints (by index) that sit in water or force detours.
-import { writeFileSync } from 'node:fs';
-import { TRAILS } from '../src/data.js';
+// Usage: node scripts/snap-trails.mjs <city>   (e.g. vancouver, singapore)
+// Merges that city's trails into src/snapped.json. DROP lists waypoints (by index) that sit in
+// water or force detours; trails a city builds by joining others (city.join) are skipped.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { CITIES } from '../src/data.js';
 import { cumulative } from '../src/geo.js';
 
 const DROP = {
@@ -12,10 +14,14 @@ const DROP = {
   spirit: [3, 4, 10, 13, 14],
 };
 
-const out = {};
-for (const t of TRAILS) {
-  if (!DROP[t.id]) continue;
-  const pts = t.pts.filter((_, i) => !DROP[t.id].includes(i));
+const city = CITIES[process.argv[2]];
+if (!city) throw new Error(`Usage: node scripts/snap-trails.mjs <${Object.keys(CITIES).join('|')}>`);
+
+const file = new URL('../src/snapped.json', import.meta.url);
+const out = JSON.parse(readFileSync(file, 'utf8'));
+for (const t of city.trails) {
+  if (city.join[t.id]) continue;
+  const pts = t.pts.filter((_, i) => !(DROP[t.id] ?? []).includes(i));
   const coords = [];
   let snapped = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -32,4 +38,4 @@ for (const t of TRAILS) {
   out[t.id] = coords;
   console.log(t.id, 'drawn', straight.toFixed(1), 'km  snapped', snapped.toFixed(1), 'km  ratio', (snapped / straight).toFixed(2));
 }
-writeFileSync(new URL('../src/snapped.json', import.meta.url), JSON.stringify(out));
+writeFileSync(file, JSON.stringify(out));

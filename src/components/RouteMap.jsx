@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { MapContainer, TileLayer, Polyline, CircleMarker, Marker, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { CITY, BUSINESSES } from '../data.js';
 import { slicePath, pointAt } from '../geo.js';
 
 const pin = (cls, label) =>
@@ -11,12 +10,12 @@ const START = pin('pin-start', 'S');
 const FINISH = pin('pin-finish', '★');
 const ME = L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [20, 20], iconAnchor: [10, 10] });
 
-function Fit({ route }) {
+function Fit({ city, route }) {
   const map = useMap();
   useEffect(() => {
     if (route) map.fitBounds(L.latLngBounds(route.path), { padding: [40, 40] });
-    else map.setView(CITY.center, CITY.zoom);
-  }, [route?.id]);
+    else map.setView(city.center, city.zoom);
+  }, [route?.id, city.id]);
   useEffect(() => {
     const t = setTimeout(() => map.invalidateSize(), 200);
     return () => clearTimeout(t);
@@ -26,7 +25,7 @@ function Fit({ route }) {
 
 const tierColor = (t) => (t === 'organic' ? '#2f6b4f' : '#d9831f');
 
-export default function RouteMap({ route, progress = null, surprise = false, revealKm = null, onPick }) {
+export default function RouteMap({ city, route, progress = null, surprise = false, revealKm = null, onPick }) {
   const visibleKm = surprise && revealKm != null ? revealKm : route?.distance;
   const shown = route ? slicePath(route.path, route.cum, visibleKm) : null;
   const done = route && progress != null ? slicePath(route.path, route.cum, progress) : null;
@@ -35,15 +34,15 @@ export default function RouteMap({ route, progress = null, surprise = false, rev
   const hideDest = surprise && !finished;
 
   return (
-    <MapContainer center={CITY.center} zoom={CITY.zoom} className="map" zoomControl={false} attributionControl>
+    <MapContainer center={city.center} zoom={city.zoom} className="map" zoomControl={false} attributionControl>
       <TileLayer
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
       />
-      <Fit route={route} />
+      <Fit city={city} route={route} />
 
       {!route &&
-        BUSINESSES.map((b) => (
+        city.businesses.map((b) => (
           <CircleMarker key={b.id} center={b.pos} radius={7} pathOptions={{ color: '#fff', weight: 2, fillColor: tierColor(b.tier), fillOpacity: 1 }}
             eventHandlers={{ click: () => onPick?.(b) }}>
             <Tooltip direction="top" offset={[0, -6]}>{b.name}{b.tier !== 'organic' ? ' · Sponsored' : ''}</Tooltip>

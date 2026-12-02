@@ -1,30 +1,35 @@
-import { TRAILS, BUSINESSES, MEMBERS } from './data.js';
+import { getCity } from './data.js';
 import { densify, cumulative, nearestOnPath, slicePath, hav } from './geo.js';
 import SNAPPED from './snapped.json' with { type: 'json' };
 
 // Real path geometry (snapped with scripts/snap-trails.mjs); falls back to the hand-drawn waypoints.
-const JOIN = { grandtour: ['seawall', 'falsecreek', 'kits'] };
-function geometry(t) {
+function geometry(t, join) {
   if (SNAPPED[t.id]) return SNAPPED[t.id];
-  if (JOIN[t.id]) return JOIN[t.id].flatMap((id, i) => (SNAPPED[id] ?? []).slice(i ? 1 : 0));
+  if (join[t.id]) return join[t.id].flatMap((id, i) => (SNAPPED[id] ?? []).slice(i ? 1 : 0));
   return t.pts;
 }
 
 const DIFF_GAIN = { easy: 4, moderate: 9, hard: 16 };
 
-// Densify once; also build reversed versions so a trail can be run either way.
-const TRACKS = TRAILS.flatMap((t) => {
-  const geo = geometry(t);
-  const fwd = densify(geo.length > 1 ? geo : t.pts);
-  // Clue distances were written against the hand-drawn line; rescale to the real path.
-  const scale = cumulative(fwd).at(-1) / cumulative(t.pts).at(-1);
-  t = { ...t, clues: t.clues.map((c) => ({ ...c, km: +(c.km * scale).toFixed(2) })) };
-  const rev = [...fwd].reverse();
-  return [
-    { trail: t, pts: fwd, cum: cumulative(fwd), reversed: false },
-    { trail: t, pts: rev, cum: cumulative(rev), reversed: true },
-  ];
-});
+// Densify once per city; also build reversed versions so a trail can be run either way.
+const trackCache = new Map();
+function tracksFor(city) {
+  if (trackCache.has(city.id)) return trackCache.get(city.id);
+  const tracks = city.trails.flatMap((t) => {
+    const geo = geometry(t, city.join);
+    const fwd = densify(geo.length > 1 ? geo : t.pts);
+    // Clue distances were written against the hand-drawn line; rescale to the real path.
+    const scale = cumulative(fwd).at(-1) / cumulative(t.pts).at(-1);
+    t = { ...t, clues: t.clues.map((c) => ({ ...c, km: +(c.km * scale).toFixed(2) })) };
+    const rev = [...fwd].reverse();
+    return [
+      { trail: t, pts: fwd, cum: cumulative(fwd), reversed: false },
+      { trail: t, pts: rev, cum: cumulative(rev), reversed: true },
+    ];
+  });
+  trackCache.set(city.id, tracks);
+  return tracks;
+}
 
 export const SPONSOR_RULES = [
   'Within 450 m of the route',
@@ -57,12 +62,13 @@ export function speedFor(activity, difficulty) {
  * Sponsorship never improves a route's score; it only matters for labelling.
  */
 export function planRoute(prefs, seed = 0) {
+  const city = getCity(prefs.city);
   const { activity, distance, difficulty, scenery, destType, groupSize, startHour } = prefs;
   const pace = speedFor(activity, difficulty);
   const wantDest = prefs.mode !== 'explore';
   const candidates = [];
 
-  for (const tr of TRACKS) {
+  for (const tr of tracksFor(city)) {
     if (prefs.trailId && tr.trail.id !== prefs.trailId) continue;
     const total = tr.cum[tr.cum.length - 1];
     const sceneryHits = scenery.filter((s) => tr.trail.scenery.includes(s)).length;
@@ -76,7 +82,7 @@ export function planRoute(prefs, seed = 0) {
       continue;
     }
 
-    for (const b of BUSINESSES) {
+    for (const b of city.businesses) {
       if (prefs.destId ? b.id !== prefs.destId : destType !== 'any' && destType !== 'none' && b.type !== destType) continue;
       const near = nearestOnPath(tr.pts, tr.cum, b.pos);
       if (near.d > 0.45 || near.s < 0.8) continue;
@@ -94,10 +100,10 @@ export function planRoute(prefs, seed = 0) {
   if (!candidates.length) return null;
   candidates.sort((a, b) => a.score - b.score);
   const pick = candidates[seed % Math.min(candidates.length, 4)];
-  return buildRoute(pick, prefs, pace, candidates.length);
+  return buildRoute(pick, { ...prefs, city: city.id }, pace, candidates.length, city);
 }
 
-function buildRoute(c, prefs, pace, considered) {
+function buildRoute(c, prefs, pace, considered, city) {
   const { tr, s, dest } = c;
   let path = slicePath(tr.pts, tr.cum, s);
   if (dest) path = [...path, ...densify([path[path.length - 1], dest.pos]).slice(1)];
@@ -106,7 +112,7 @@ function buildRoute(c, prefs, pace, considered) {
 
   // Stops along the way (not the destination), at least 600 m in and 600 m before the end.
   const stops = [];
-  for (const b of BUSINESSES) {
+  for (const b of city.businesses) {
     if (dest && b.id === dest.id) continue;
     const near = nearestOnPath(path, cum, b.pos);
     if (near.d > 0.3 || near.s < 0.6 || near.s > distance - 0.6) continue;
@@ -131,7 +137,7 @@ function buildRoute(c, prefs, pace, considered) {
   let group = null;
   if (prefs.mode === 'social') {
     const target = prefs.activity === 'ride' ? null : pace;
-    const pool = [...MEMBERS].sort((a, b) => Math.abs(a.pace - (target ?? 6)) - Math.abs(b.pace - (target ?? 6)));
+    const pool = [...city.members].sort((a, b) => Math.abs(a.pace - (target ?? 6)) - Math.abs(b.pace - (target ?? 6)));
     group = pool.slice(0, Math.max(2, prefs.groupSize - 1));
   }
 

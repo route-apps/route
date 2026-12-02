@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { BUSINESSES, EVENTS } from '../data.js';
 import { useStored } from '../store.js';
 import { Badge } from './ui.jsx';
 import { SPONSOR_RULES } from '../planner.js';
@@ -10,16 +9,15 @@ function rng(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 }
 
-function metrics(b, localVisits) {
+function metrics(b, localVisits, events) {
   const r = rng(b.id);
   const routed = Math.round(2400 + r() * 3600);
   const selected = Math.round(routed * (0.12 + r() * 0.1));
   const visits = Math.round(selected * (0.55 + r() * 0.2)) + localVisits;
   const redeemed = Math.round(visits * (b.offer ? 0.6 + r() * 0.2 : 0));
   const repeat = Math.round(visits * (0.18 + r() * 0.15));
-  const events = EVENTS.filter((e) => e.end === b.id);
   const attendance = events.reduce((n, e) => n + e.going, 0);
-  const spend = { cafe: 9, bakery: 11, restaurant: 26, brewery: 22, market: 18 }[b.type];
+  const spend = { cafe: 9, hawker: 7, bakery: 11, restaurant: 26, brewery: 22, market: 18 }[b.type];
   const hours = Array.from({ length: 15 }, (_, i) => {
     const h = i + 6;
     const peak = Math.exp(-((h - 9.5) ** 2) / 3) * 1 + Math.exp(-((h - 17.5) ** 2) / 4) * 0.6;
@@ -39,11 +37,12 @@ const PLANS = [
 
 const n = (x) => x.toLocaleString();
 
-export default function Business() {
-  const [id, setId] = useState('tidewater');
+export default function Business({ city }) {
+  const [id, setId] = useState(city.businesses[0].id);
+  const cur = city.currency;
   const [visits] = useStored('visits', {});
-  const b = BUSINESSES.find((x) => x.id === id);
-  const m = metrics(b, visits[id] ?? 0);
+  const b = city.businesses.find((x) => x.id === id);
+  const m = metrics(b, visits[id] ?? 0, city.events.filter((e) => e.end === b.id));
   const plan = b.tier === 'organic' ? 'listing' : b.tier;
   const maxH = Math.max(...m.hours.map((x) => x.v), 0.01);
   const maxW = Math.max(...m.weeks, 1);
@@ -64,7 +63,7 @@ export default function Business() {
 
       <div className="biz-pick">
         <select value={id} onChange={(e) => setId(e.target.value)} aria-label="Business">
-          {BUSINESSES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          {city.businesses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
         <Badge tier={b.tier} />
         <span className="muted small">Last 30 days · sample data{visits[id] ? ` + ${visits[id]} visit${visits[id] > 1 ? 's' : ''} from your test runs` : ''}</span>
@@ -72,7 +71,7 @@ export default function Business() {
 
       <div className="kpis">
         <Kpi k="Verified visits" v={n(m.visits)} sub={`${Math.round((m.visits / m.routed) * 100)}% of people routed past`} />
-        <Kpi k="Est. customer spend" v={`$${n(m.revenue)}`} sub={`~$${m.spend} per visit`} />
+        <Kpi k="Est. customer spend" v={`${cur}${n(m.revenue)}`} sub={`~${cur}${m.spend} per visit`} />
         <Kpi k="Repeat visitors" v={n(m.repeat)} sub={`${Math.round((m.repeat / Math.max(1, m.visits)) * 100)}% came back`} />
         <Kpi k="Group attendance" v={n(m.attendance)} sub={`${m.events.length} event${m.events.length === 1 ? '' : 's'} ending here`} />
       </div>
@@ -127,7 +126,7 @@ export default function Business() {
         {PLANS.map((p) => (
           <article key={p.id} className={`plan ${plan === p.id ? 'current' : ''}`}>
             <h3>{p.name}</h3>
-            <p className="price">{p.price}</p>
+            <p className="price">{p.price.replace('$', cur)}</p>
             <p className="small">{p.body}</p>
             {plan === p.id && <span className="badge b-organic">Current plan</span>}
           </article>
