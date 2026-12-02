@@ -73,7 +73,7 @@ export default function You() {
       </div>
 
       <div className="section-head"><h2>Keep your tracker</h2></div>
-      <p className="muted small">Detour focuses on discovery. Connect the app you already use and your activities sync both ways.</p>
+      <p className="muted small">RŌUTE focuses on discovery. Connect the app you already use and your activities sync both ways.</p>
       <div className="links">
         {SERVICES.map((s) => {
           const on = links.includes(s);
@@ -86,7 +86,7 @@ export default function You() {
       </div>
 
       <section className="card premium">
-        <p className="eyebrow">Detour Plus</p>
+        <p className="eyebrow">RŌUTE Plus</p>
         <h3>More routes, more places, more people.</h3>
         <ul>
           <li>Advanced route customisation and saved collections</li>

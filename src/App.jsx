@@ -7,7 +7,8 @@ import Business from './components/Business.jsx';
 import You from './components/You.jsx';
 import { StopCard } from './components/ui.jsx';
 import { planRoute } from './planner.js';
-import { BUSINESSES } from './data.js';
+import { CITY_LIST, DEFAULT_CITY, getCity } from './data.js';
+import { useStored } from './store.js';
 
 const TABS = [
   { id: 'discover', label: 'Discover', icon: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' },
@@ -28,6 +29,10 @@ export default function App() {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [picked, setPicked] = useState(null);
+  const [cityId, setCityId] = useStored('city', DEFAULT_CITY);
+  const city = getCity(cityId);
+
+  const switchCity = (id) => { setCityId(id); setRoute(null); setRunning(false); setProgress(0); setPicked(null); };
 
   useEffect(() => {
     const on = () => setLoc(readHash());
@@ -45,8 +50,8 @@ export default function App() {
 
   const planEvent = (e) => {
     const start = new Date(e.start);
-    const end = BUSINESSES.find((b) => b.id === e.end);
-    const prefs = { ...DEFAULT_PREFS, activity: e.activity, distance: e.distance, mode: 'social', destType: end.type, groupSize: 6, startHour: start.getHours(), trailId: e.trail, destId: e.end, difficulty: e.level === 'Advanced' ? 'hard' : e.level === 'Beginner' ? 'easy' : 'moderate', scenery: [] };
+    const end = city.businesses.find((b) => b.id === e.end);
+    const prefs = { ...DEFAULT_PREFS, city: city.id, activity: e.activity, distance: e.distance, mode: 'social', destType: end.type, groupSize: 6, startHour: start.getHours(), trailId: e.trail, destId: e.end, difficulty: e.level === 'Advanced' ? 'hard' : e.level === 'Beginner' ? 'easy' : 'moderate', scenery: [] };
     const r = planRoute(prefs) ?? planRoute({ ...prefs, destId: null });
     setRunning(false);
     setRoute(r);
@@ -66,7 +71,7 @@ export default function App() {
       <header className="top">
         <a className="logo" href="#/discover" onClick={() => { setRoute(null); setRunning(false); }}>
           <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" /><path d="M8 23c4-12 8 2 16-14" /></svg>
-          Detour
+          RŌUTE
         </a>
         <nav className="tabs">
           {TABS.map((t) => (
@@ -76,13 +81,19 @@ export default function App() {
             </a>
           ))}
         </nav>
+        <label className="city-pick">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.3 7-12a7 7 0 10-14 0c0 5.7 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg>
+          <select value={city.id} onChange={(e) => switchCity(e.target.value)} aria-label="City">
+            {CITY_LIST.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
         <span className="tagline">Move. Meet. Discover.</span>
       </header>
 
       {tab === 'discover' && (
         <main className="split">
           <div className="map-wrap">
-            <RouteMap route={route} progress={running ? progress : null} surprise={surprise} revealKm={revealKm} onPick={setPicked} />
+            <RouteMap city={city} route={route} progress={running ? progress : null} surprise={surprise} revealKm={revealKm} onPick={setPicked} />
             {!route && picked && (
               <div className="map-card">
                 <button className="x" onClick={() => setPicked(null)} aria-label="Close">&times;</button>
@@ -97,13 +108,13 @@ export default function App() {
             {running && route ? (
               <ActiveRun key={route.id} route={route} progress={progress} setProgress={setProgress} onExit={exitRun} />
             ) : (
-              <Discover route={route} setRoute={(r) => { setRoute(r); setPicked(null); }} onStart={startRun} />
+              <Discover city={city} route={route} setRoute={(r) => { setRoute(r); setPicked(null); }} onStart={startRun} />
             )}
           </aside>
         </main>
       )}
-      {tab === 'social' && <Community onPlanEvent={planEvent} />}
-      {tab === 'business' && <Business />}
+      {tab === 'social' && <Community city={city} onPlanEvent={planEvent} />}
+      {tab === 'business' && <Business key={city.id} city={city} />}
       {tab === 'you' && <You />}
       {tab === 'redeem' && (
         <main className="page redeem">
@@ -114,7 +125,7 @@ export default function App() {
         </main>
       )}
 
-      <footer className="foot">Prototype · Vancouver pilot · sample businesses and data</footer>
+      <footer className="foot">Prototype · {city.name} pilot · sample businesses and data</footer>
     </div>
   );
 }

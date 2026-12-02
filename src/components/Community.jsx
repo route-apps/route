@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { EVENTS, CLUBS, BUSINESSES, TRAILS } from '../data.js';
 import { useStored } from '../store.js';
 import { Seg } from './ui.jsx';
 
-const biz = (id) => BUSINESSES.find((b) => b.id === id);
-const trail = (id) => TRAILS.find((t) => t.id === id);
 const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export default function Community({ onPlanEvent }) {
+export default function Community({ city, onPlanEvent }) {
+  const biz = (id) => city.businesses.find((b) => b.id === id);
+  const trail = (id) => city.trails.find((t) => t.id === id);
   const [activity, setActivity] = useState('all');
   const [level, setLevel] = useState('all');
   const [joined, setJoined] = useStored('joined', []);
@@ -16,9 +15,10 @@ export default function Community({ onPlanEvent }) {
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState({ name: '', activity: 'run', privacy: 'public', pace: '' });
 
-  const events = EVENTS.filter((e) => (activity === 'all' || e.activity === activity) && (level === 'all' || e.level === level || e.level === 'All levels'))
+  const events = city.events.filter((e) => (activity === 'all' || e.activity === activity) && (level === 'all' || e.level === level || e.level === 'All levels'))
     .sort((a, b) => new Date(a.start) - new Date(b.start));
-  const clubs = [...myClubs, ...CLUBS];
+  // Clubs you created belong to the city you created them in (older ones show everywhere).
+  const clubs = [...myClubs.filter((c) => !c.city || c.city === city.id), ...city.clubs];
   const clubName = (id) => clubs.find((c) => c.id === id)?.name ?? 'Community';
 
   const toggle = (list, setList, id) => setList(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -26,7 +26,7 @@ export default function Community({ onPlanEvent }) {
   const createClub = (e) => {
     e.preventDefault();
     if (!draft.name.trim()) return;
-    const club = { ...draft, name: draft.name.trim(), id: `c${Date.now()}`, members: 1, blurb: 'Your new club.', mine: true, pace: draft.pace || 'Any pace' };
+    const club = { ...draft, name: draft.name.trim(), id: `c${Date.now()}`, city: city.id, members: 1, blurb: 'Your new club.', mine: true, pace: draft.pace || 'Any pace' };
     setMyClubs([club, ...myClubs]);
     setMemberOf([...memberOf, club.id]);
     setDraft({ name: '', activity: 'run', privacy: 'public', pace: '' });

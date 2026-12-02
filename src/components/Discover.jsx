@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { planRoute } from '../planner.js';
-import { DEST_TYPES, SCENERY } from '../data.js';
+import { destTypesFor } from '../data.js';
 import { fmtKm, fmtDuration, fmtPace } from '../geo.js';
 import { useStored } from '../store.js';
 import { StopCard, Seg } from './ui.jsx';
@@ -17,14 +17,18 @@ export const DEFAULT_PREFS = {
   destType: 'cafe', mode: 'destination', groupSize: 1, startHour: 9,
 };
 
-export default function Discover({ route, setRoute, onStart }) {
+export default function Discover({ city, route, setRoute, onStart }) {
   const [prefs, setPrefs] = useStored('prefs', DEFAULT_PREFS);
   const [seed, setSeed] = useState(0);
   const [empty, setEmpty] = useState(false);
   const set = (k, v) => setPrefs((p) => ({ ...p, [k]: v }));
+  const destTypes = destTypesFor(city);
+  // Saved choices may come from another city: fall back to options this city has.
+  const destType = destTypes.some((d) => d.id === prefs.destType) ? prefs.destType : 'any';
+  const scenery = prefs.scenery.filter((s) => city.scenery.includes(s));
 
   const generate = (nextSeed = 0) => {
-    const p = { ...prefs, groupSize: prefs.mode === 'social' ? Math.max(prefs.groupSize, 6) : prefs.groupSize };
+    const p = { ...prefs, city: city.id, destType, scenery, groupSize: prefs.mode === 'social' ? Math.max(prefs.groupSize, 6) : prefs.groupSize };
     const r = planRoute(p, nextSeed);
     setSeed(nextSeed);
     setEmpty(!r);
@@ -38,7 +42,7 @@ export default function Discover({ route, setRoute, onStart }) {
   return (
     <div className="panel-body">
       <header className="intro">
-        <p className="eyebrow">Vancouver pilot</p>
+        <p className="eyebrow">{city.name} pilot</p>
         <h1>Discover your city through movement.</h1>
         <p className="lede">Tell us how far and how you feel. We'll plan a route through the city's best stretches, ending somewhere worth arriving at.</p>
       </header>
@@ -71,9 +75,9 @@ export default function Discover({ route, setRoute, onStart }) {
 
         <Field label="Scenery">
           <div className="chips">
-            {SCENERY.map((s) => (
-              <button type="button" key={s} className={`chip ${prefs.scenery.includes(s) ? 'on' : ''}`}
-                onClick={() => set('scenery', prefs.scenery.includes(s) ? prefs.scenery.filter((x) => x !== s) : [...prefs.scenery, s])}>
+            {city.scenery.map((s) => (
+              <button type="button" key={s} className={`chip ${scenery.includes(s) ? 'on' : ''}`}
+                onClick={() => set('scenery', scenery.includes(s) ? scenery.filter((x) => x !== s) : [...scenery, s])}>
                 {s}
               </button>
             ))}
@@ -83,8 +87,8 @@ export default function Discover({ route, setRoute, onStart }) {
         {prefs.mode !== 'explore' && (
           <Field label="End at">
             <div className="chips">
-              {DEST_TYPES.map((d) => (
-                <button type="button" key={d.id} className={`chip ${prefs.destType === d.id ? 'on' : ''}`} onClick={() => set('destType', d.id)}>{d.label}</button>
+              {destTypes.map((d) => (
+                <button type="button" key={d.id} className={`chip ${destType === d.id ? 'on' : ''}`} onClick={() => set('destType', d.id)}>{d.label}</button>
               ))}
             </div>
           </Field>
