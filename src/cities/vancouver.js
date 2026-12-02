@@ -177,6 +177,7 @@ TRAILS.push({
 export default {
   id: 'vancouver',
   name: 'Vancouver',
+  host: 'route-van', // route-van.vercel.app opens here
   center: [49.284, -123.125],
   zoom: 13,
   currency: '$',

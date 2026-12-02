@@ -170,6 +170,7 @@ const MEMBERS = [
 export default {
   id: 'singapore',
   name: 'Singapore',
+  host: 'route-sg', // route-sg.vercel.app opens here
   center: [1.315, 103.855],
   zoom: 12,
   currency: 'S$',

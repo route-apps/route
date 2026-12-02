@@ -8,6 +8,9 @@ export const DEFAULT_CITY = 'vancouver';
 
 export const getCity = (id) => CITIES[id] ?? CITIES[DEFAULT_CITY];
 
+/** The city a site address belongs to (e.g. route-sg.vercel.app → singapore), or null. */
+export const cityForHost = (hostname) => CITY_LIST.find((c) => hostname.split('.')[0] === c.host)?.id ?? null;
+
 const TYPE_LABELS = { cafe: 'Café', hawker: 'Hawker centre', bakery: 'Bakery', restaurant: 'Restaurant', brewery: 'Brewery', market: 'Market' };
 
 /** "End at" choices for a city, always ending with "Anywhere good". */

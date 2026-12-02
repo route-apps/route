@@ -11,7 +11,7 @@ function read(name, fallback) {
   }
 }
 
-function write(name, value) {
+export function write(name, value) {
   try {
     localStorage.setItem(KEY + name, JSON.stringify(value));
   } catch {
