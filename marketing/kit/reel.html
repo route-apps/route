@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Detour Reel</title>
+<title>RŌUTE Reel</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
 :root {
-  /* Detour video look: black ground, white ink. Layout: the 9:16 stage fills the height, controls sit outside the frame. */
+  /* RŌUTE video look: black ground, white ink. Layout: the 9:16 stage fills the height, controls sit outside the frame. */
   --page: #111; --ink: #fff; --muted: #9a9a9a; --line: #333; --surface: #1b1b1b;
   --body: Archivo, system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
   color-scheme: dark;
@@ -34,7 +34,7 @@ input[type=range] { width: 200px; accent-color: #fff; }
 </style>
 </head>
 <body>
-<div class="stage"><canvas id="c" width="1080" height="1920" aria-label="Detour motion graphic"></canvas></div>
+<div class="stage"><canvas id="c" width="1080" height="1920" aria-label="RŌUTE motion graphic"></canvas></div>
 <div class="bar" role="toolbar" aria-label="Playback">
   <button id="play" class="primary" aria-label="Pause">Pause</button>
   <button id="replay" title="Replay (R)">Replay</button>
@@ -78,13 +78,13 @@ function background() {
 }
 
 /* ---------- frame ---------- */
-// Default frame: the Detour wordmark. build.mjs replaces everything between this marker and the playback marker
+// Default frame: the RŌUTE wordmark. build.mjs replaces everything between this marker and the playback marker
 // with scenes/_common.js + scenes/<name>.js, which define their own render(t).
 function render(t) {
   background();
   const a = prog(t, 0.3, 1.0) * (1 - prog(t, DUR - 0.6, DUR));
   ctx.save(); ctx.globalAlpha = a; font(800, 140); ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('Detour', W / 2, H / 2 - 20); ctx.restore();
+  ctx.fillText('RŌUTE', W / 2, H / 2 - 20); ctx.restore();
 }
 
 /* ---------- playback ---------- */
@@ -131,8 +131,8 @@ window.DT = {
 
 const start = () => { if (reduced) t = DUR - 1.5; render(t); ui(); requestAnimationFrame(loop); };
 Promise.all([
-  document.fonts.load(`semi-expanded 800 100px Archivo`),
-  document.fonts.load(`semi-expanded 600 100px Archivo`),
+  document.fonts.load(`semi-expanded 800 100px Archivo`, 'AaŌō'),
+  document.fonts.load(`semi-expanded 700 100px Archivo`, 'AaŌō'),
   document.fonts.load(`500 12px "JetBrains Mono"`),
 ]).then(start, start);
 })();

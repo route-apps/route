@@ -1,9 +1,9 @@
 {
-  "name": "detour-marketing",
+  "name": "route-marketing",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Code-driven video kit for Detour reels",
+  "description": "Code-driven video kit for RŌUTE reels",
   "scripts": {
     "check": "node check.mjs",
     "build": "node build.mjs",

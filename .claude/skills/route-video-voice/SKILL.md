@@ -1,17 +1,17 @@
 ---
-name: detour-video-voice
-description: Tone, language and word rules for every Detour video (slogan reels, feature explainers, partner pitches for cafés and restaurants, social posts). Use whenever writing, rewriting or reviewing words that appear in a Detour video. The team edits this file to change the voice; the video word check reads the "Words we never use" list and the word limit from it.
+name: route-video-voice
+description: Tone, language and word rules for every RŌUTE video (slogan reels, feature explainers, partner pitches for cafés and restaurants, social posts). Use whenever writing, rewriting or reviewing words that appear in a RŌUTE video. The team edits this file to change the voice; the video word check reads the "Words we never use" list and the word limit from it.
 ---
 
-# Detour video voice
+# RŌUTE video voice
 
 Read this before writing or changing any words in a video. The words live in `marketing/scenes/<video>.text.json`, never in the scene code. After changing them, run the check (see the end of this file).
 
 The sections marked **Edit me** are the team's to change. Keep their format: the word check reads them.
 
-## 1. What Detour is
+## 1. What RŌUTE is
 
-A social discovery app for runners and cyclists. It builds routes that pass and end at local cafés, restaurants and spots, with offers along the way. Strava answers "How did I perform?". Detour answers "Where should I go, who can I go with, and what can I find on the way?"
+A social discovery app for runners and cyclists. It builds routes that pass and end at local cafés, restaurants and spots, with offers along the way. Strava answers "How did I perform?". RŌUTE answers "Where should I go, who can I go with, and what can I find on the way?"
 
 Core line: **Take a detour, the best things are off route.**
 
@@ -44,7 +44,7 @@ Max words per line: 7
 
 ## 5. Words we use (Edit me)
 
-- Detour, route, off route, stop, perk, offer, discover, explore, run, ride, crew, local, hidden gem, the good stuff.
+- RŌUTE (always with the bar over the O), route, off route, stop, perk, offer, discover, explore, run, ride, crew, local, hidden gem, the good stuff.
 - Modes as written in the app: Explore, Surprise Me, Social Run, Destination Route, Solo Mode, Club Mode.
 
 ## 6. Words we never use (Edit me)

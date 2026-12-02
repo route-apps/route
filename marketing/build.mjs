@@ -4,9 +4,9 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 
 const START = '/* ---------- frame ---------- */';
 const END = '/* ---------- playback ---------- */';
-const VOICE = '../.claude/skills/detour-video-voice/SKILL.md';
+const VOICE = '../.claude/skills/route-video-voice/SKILL.md';
 
-// Rules from the detour-video-voice skill: the caption word limit and the "Words we never use" list
+// Rules from the route-video-voice skill: the caption word limit and the "Words we never use" list
 export function voiceRules() {
   const md = existsSync(VOICE) ? readFileSync(VOICE, 'utf8') : '';
   const max = Number((md.match(/Max words per line:\s*(\d+)/) || [])[1] || 7);
@@ -51,7 +51,7 @@ export function build(name) {
     .replace(/FPS = 60, DUR = [\d.]+,/, `FPS = 60, DUR = ${meta.dur},`)
     .replace(/<title>[^<]*<\/title>/, `<title>${meta.title}</title>`)
     .replace(/max="\d+"/, `max="${Math.round(meta.dur * 60) - 1}"`)
-    .replace(/aria-label="Detour motion graphic"/, `aria-label="${meta.title}"`);
+    .replace(/aria-label="RŌUTE motion graphic"/, `aria-label="${meta.title}"`);
   mkdirSync('videos', { recursive: true });
   writeFileSync(`videos/${name}.html`, html);
   build.warnings = warnings;

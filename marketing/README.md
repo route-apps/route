@@ -1,6 +1,6 @@
-# Detour marketing videos
+# RŌUTE marketing videos
 
-Code-driven video kit for Detour reels. Each video is a small scene file plus a words file, rendered frame by frame to MP4.
+Code-driven video kit for RŌUTE reels. Each video is a small scene file plus a words file, rendered frame by frame to MP4.
 
 ## Change the words
 
@@ -12,7 +12,7 @@ Edit `scenes/<video>.text.json`. For the slogan reel that is `scenes/off-route-s
 - `tail`: the last line ("are off route.")
 - `sign`: the sign-off at the bottom
 
-Tone and banned words: `.claude/skills/detour-video-voice/SKILL.md` (edit it to change the voice for every video).
+Tone and banned words: `.claude/skills/route-video-voice/SKILL.md` (edit it to change the voice for every video).
 
 ## Run it
 

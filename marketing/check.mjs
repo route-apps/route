@@ -1,4 +1,4 @@
-// Word and layout check for a video's text, using the rules in the detour-video-voice skill.
+// Word and layout check for a video's text, using the rules in the route-video-voice skill.
 // Usage: node check.mjs <name> [<name> ...]   (exit code 1 when anything needs fixing)
 import { chromium } from 'playwright';
 import { pathToFileURL } from 'node:url';

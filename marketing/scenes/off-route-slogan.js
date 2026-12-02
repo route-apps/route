@@ -1,5 +1,5 @@
 /* ---------- "Take a detour" slogan (marketing/scenes/off-route-slogan.js) ---------- */
-// @meta {"title":"Detour: the best things are off route","dur":9}
+// @meta {"title":"RŌUTE: the best things are off route","dur":9}
 // Black ground, white type, one line: "Take a detour, [word] are off route." The word shuffles like a
 // departure board, slowing down until it lands on TEXT.final, which gets an underline. "are off route."
 // slides to follow each word. Then the sign-off.
