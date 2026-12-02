@@ -172,7 +172,9 @@ export function CoachProfilePage({ id, city, session }) {
   return (
     <div className="page narrow">
       <header className="intro coach-head">
-        <span className="coach-avatar" aria-hidden="true">{coach.name.replace(/^Coach /, '')[0]}</span>
+        {session?.coachId === id && session.photo
+          ? <img className="coach-avatar" src={session.photo} alt="" />
+          : <span className="coach-avatar" aria-hidden="true">{coach.name.replace(/^Coach /, '')[0]}</span>}
         <div>
           <p className="eyebrow">{coach.activity === 'ride' ? 'Cycling' : coach.activity === 'both' ? 'Running & cycling' : 'Running'} coach</p>
           <h1>{coach.name}</h1>

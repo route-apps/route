@@ -613,3 +613,17 @@ html[data-vt='panel']::view-transition-new(root) { animation: 340ms var(--ease-o
   .steps { grid-template-columns: 1fr; }
   .filters .seg { width: 100%; }
 }
+
+/* Profile photo */
+.avatar-btn { padding: 0; overflow: hidden; }
+.avatar-img { border-radius: 50%; object-fit: cover; display: block; flex-shrink: 0; }
+.avatar-initial { border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-family: var(--display); font-weight: 650; flex-shrink: 0; }
+.avatar-btn .avatar-img, .avatar-btn .avatar-initial { width: 100% !important; height: 100% !important; }
+.avatar-img.big, .avatar-initial.big { box-shadow: 0 0 0 4px var(--card), 0 0 0 5px var(--line); }
+.photo-row { display: flex; gap: 18px; align-items: center; margin-bottom: 14px; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.photo-actions p { flex-basis: 100%; margin: 0; }
+.photo-actions label.btn { cursor: pointer; }
+.menu-who { display: flex; gap: 10px; align-items: center; }
+.profile-preview .person { border-top: 0; }
+img.coach-avatar { object-fit: cover; }
