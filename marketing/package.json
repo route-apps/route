@@ -1,0 +1,15 @@
+{
+  "name": "detour-marketing",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Code-driven video kit for Detour reels",
+  "scripts": {
+    "check": "node check.mjs",
+    "build": "node build.mjs",
+    "render": "node render.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}
