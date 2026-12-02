@@ -1,5 +1,6 @@
 import { getCity } from './data.js';
-import { densify, cumulative, nearestOnPath, slicePath, hav } from './geo.js';
+import { densify, cumulative, nearestOnPath, slicePath, pointAt, hav } from './geo.js';
+import { segmentProfile } from './elevation.js';
 import SNAPPED from './snapped.json' with { type: 'json' };
 
 // Real path geometry (snapped with scripts/snap-trails.mjs); falls back to the hand-drawn waypoints.
@@ -31,6 +32,31 @@ function tracksFor(city) {
   return tracks;
 }
 
+/** Forward geometry of every trail in a city, for fetching elevation. */
+export const trailGeometries = (cityId) => tracksFor(getCity(cityId)).filter((t) => !t.reversed).map((t) => ({ id: t.trail.id, pts: t.pts }));
+
+/** The stretch of a path between distances a and b (km). */
+function subPath(pts, cum, a, b) {
+  const out = [pointAt(pts, cum, a)];
+  for (let i = 0; i < pts.length; i++) if (cum[i] > a && cum[i] < b) out.push(pts[i]);
+  out.push(pointAt(pts, cum, b));
+  return out;
+}
+
+// Steepest grade allowed (percent) for each steepness choice.
+export const STEEPNESS = { flat: 4, rolling: 8, any: Infinity };
+
+// How far from you a route may start, for each start choice (km).
+export const startRadius = (prefs) => (prefs.start === 'here' ? 0.6 : prefs.start === 'within' ? prefs.startWithinKm ?? 3 : Infinity);
+
+const nowDay = () => new Date().getDay();
+const openOn = (b, hour, day = nowDay()) =>
+  b.open == null || (!(b.closedDays ?? []).includes(day) && hour >= b.open && hour < b.close);
+const hoursText = (b) => (b.open == null ? 'Hours vary by stall' : `Open ${fmtH(b.open)}–${fmtH(b.close)}${b.closedDays?.length ? `, closed ${b.closedDays.map((d) => DAYS[d]).join(', ')}` : ''}`);
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const fmtH = (h) => { const hh = Math.floor(h % 24); const mm = Math.round((h % 1) * 60); return `${hh}:${String(mm).padStart(2, '0')}`; };
+export { hoursText };
+
 export const SPONSOR_RULES = [
   'Within 450 m of the route',
   'Open when you arrive',
@@ -43,11 +69,16 @@ export const SPONSOR_RULES = [
 export function eligibility(b, { activity, groupSize, arriveHour, offRouteKm }) {
   const checks = [
     { label: 'Close to the route', ok: offRouteKm <= 0.45, detail: `${Math.round(offRouteKm * 1000)} m off route` },
-    { label: 'Open when you arrive', ok: arriveHour >= b.open && arriveHour < b.close, detail: `Open ${b.open}:00–${b.close}:00` },
-    { label: 'Strong ratings', ok: b.rating >= 4.3, detail: `${b.rating} ★` },
-    { label: activity === 'ride' ? 'Bike parking' : 'Runner friendly', ok: activity === 'ride' ? b.bike : true, detail: b.bike ? 'Bike parking on site' : 'No bike parking' },
-    { label: 'Fits your group', ok: b.capacity >= groupSize, detail: `Seats ${b.capacity}` },
+    { label: 'Open when you arrive', ok: openOn(b, arriveHour), detail: hoursText(b) },
   ];
+  // Real places are organic picks: we only check what we know about them.
+  if (!b.real) {
+    checks.push(
+      { label: 'Strong ratings', ok: b.rating >= 4.3, detail: `${b.rating} ★` },
+      { label: activity === 'ride' ? 'Bike parking' : 'Runner friendly', ok: activity === 'ride' ? b.bike : true, detail: b.bike ? 'Bike parking on site' : 'No bike parking' },
+      { label: 'Fits your group', ok: b.capacity >= groupSize, detail: `Seats ${b.capacity}` },
+    );
+  }
   return { ok: checks.every((c) => c.ok), checks };
 }
 
@@ -61,51 +92,78 @@ export function speedFor(activity, difficulty) {
  * Pick the best route. Ranking uses only fit (distance, scenery, difficulty, detour).
  * Sponsorship never improves a route's score; it only matters for labelling.
  */
-export function planRoute(prefs, seed = 0) {
+/**
+ * Pick the best route. Ranking uses only fit (distance, scenery, difficulty, steepness, detour).
+ * Sponsorship never improves a route's score; it only matters for labelling.
+ * `origin` ([lat, lng]) lets a route start where you are, or within a set distance of you.
+ */
+export function planRoute(prefs, seed = 0, origin = null) {
   const city = getCity(prefs.city);
   const { activity, distance, difficulty, scenery, destType, groupSize, startHour } = prefs;
   const pace = speedFor(activity, difficulty);
   const wantDest = prefs.mode !== 'explore';
+  const maxGrade = STEEPNESS[prefs.steepness ?? 'any'] ?? Infinity;
+  const radius = origin ? startRadius(prefs) : Infinity;
   const candidates = [];
 
   for (const tr of tracksFor(city)) {
     if (prefs.trailId && tr.trail.id !== prefs.trailId) continue;
     const total = tr.cum[tr.cum.length - 1];
-    const sceneryHits = scenery.filter((s) => tr.trail.scenery.includes(s)).length;
-    const diffPenalty = Math.abs(tr.trail.gainPerKm - DIFF_GAIN[difficulty]) / 8;
-    const base = diffPenalty - sceneryHits * 0.6;
+    // Where on this trail the route begins: its start, or the point nearest to you.
+    let s0 = 0;
+    let toStart = origin ? hav(origin, tr.pts[0]) : null;
+    if (origin && radius !== Infinity) {
+      const near = nearestOnPath(tr.pts, tr.cum, origin, total - 1);
+      if (near.d > radius) continue;
+      s0 = near.s;
+      toStart = near.d;
+    }
+    const sceneryHits = scenery.filter((x) => tr.trail.scenery.includes(x)).length;
+
+    // Score a candidate stretch [s0, s1] on difficulty and steepness, using real heights when we have them.
+    const terrain = (s1) => {
+      const prof = segmentProfile(tr.trail.id, total, s0, s1, tr.reversed);
+      const gainPerKm = prof ? prof.gain / Math.max(0.5, s1 - s0) : tr.trail.gainPerKm;
+      const steep = prof ? Math.abs(prof.maxGrade) : null;
+      let pen = Math.abs(gainPerKm - DIFF_GAIN[difficulty]) / 8 - sceneryHits * 0.6;
+      if (steep != null && steep > maxGrade) pen += 3 + (steep - maxGrade) * 0.6; // strongly avoid, but don't hide everything
+      return { pen, prof };
+    };
 
     if (!wantDest) {
-      const s = Math.min(distance, total);
-      const err = Math.abs(s - distance) / distance;
-      candidates.push({ tr, s, dest: null, offKm: 0, score: base + err * 6 });
+      const s1 = Math.min(s0 + distance, total);
+      const err = Math.abs(s1 - s0 - distance) / distance;
+      const t = terrain(s1);
+      candidates.push({ tr, s0, s: s1, dest: null, offKm: 0, toStart, score: t.pen + err * 6 + (toStart ?? 0) * 0.3 });
       continue;
     }
 
     for (const b of city.businesses) {
       if (prefs.destId ? b.id !== prefs.destId : destType !== 'any' && destType !== 'none' && b.type !== destType) continue;
       const near = nearestOnPath(tr.pts, tr.cum, b.pos);
-      if (near.d > 0.45 || near.s < 0.8) continue;
-      const len = near.s + near.d;
+      if (near.d > 0.45 || near.s < s0 + 0.8) continue;
+      const len = near.s - s0 + near.d;
       const arriveHour = startHour + (len * pace) / 60;
       const elig = eligibility(b, { activity, groupSize, arriveHour, offRouteKm: near.d });
       // Organic places only need to be open and reachable; sponsored ones must pass everything.
       const okay = b.tier === 'organic' ? elig.checks[1].ok && elig.checks[0].ok : elig.ok;
       if (!okay) continue;
       const err = Math.abs(len - distance) / distance;
-      candidates.push({ tr, s: near.s, dest: b, offKm: near.d, elig, score: base + err * 6 + near.d * 2 - (b.rating - 4) * 0.4 });
+      const t = terrain(near.s);
+      const ratingBonus = b.rating ? (b.rating - 4) * 0.4 : 0;
+      candidates.push({ tr, s0, s: near.s, dest: b, offKm: near.d, elig, toStart, score: t.pen + err * 6 + near.d * 2 - ratingBonus + (toStart ?? 0) * 0.3 });
     }
   }
 
   if (!candidates.length) return null;
   candidates.sort((a, b) => a.score - b.score);
   const pick = candidates[seed % Math.min(candidates.length, 4)];
-  return buildRoute(pick, { ...prefs, city: city.id }, pace, candidates.length, city);
+  return buildRoute(pick, { ...prefs, city: city.id }, pace, candidates.length, city, origin);
 }
 
-function buildRoute(c, prefs, pace, considered, city) {
-  const { tr, s, dest } = c;
-  let path = slicePath(tr.pts, tr.cum, s);
+function buildRoute(c, prefs, pace, considered, city, origin) {
+  const { tr, s, dest, s0 = 0 } = c;
+  let path = s0 > 0 ? subPath(tr.pts, tr.cum, s0, s) : slicePath(tr.pts, tr.cum, s);
   if (dest) path = [...path, ...densify([path[path.length - 1], dest.pos]).slice(1)];
   const cum = cumulative(path);
   const distance = cum[cum.length - 1];
@@ -125,13 +183,15 @@ function buildRoute(c, prefs, pace, considered, city) {
   stops.sort((a, b) => a.at - b.at);
   if (stops.length > 4) stops.splice(0, stops.length, ...[0, 1, 2, 3].map((k) => stops[Math.round((k * (stops.length - 1)) / 3)]));
 
-  const gain = Math.round(distance * tr.trail.gainPerKm);
+  const total = tr.cum[tr.cum.length - 1];
+  const profile = segmentProfile(tr.trail.id, total, s0, s, tr.reversed);
+  const gain = profile ? profile.gain : Math.round(distance * tr.trail.gainPerKm);
   const minutes = distance * pace;
   const kcalPerKm = prefs.activity === 'ride' ? 28 : 62;
 
   const clues = tr.trail.clues
-    .map((cl) => ({ ...cl, km: tr.reversed ? Math.max(0.3, tr.cum[tr.cum.length - 1] - cl.km) : cl.km }))
-    .filter((cl) => cl.km < distance - 0.2)
+    .map((cl) => ({ ...cl, km: (tr.reversed ? Math.max(0.3, tr.cum[tr.cum.length - 1] - cl.km) : cl.km) - s0 }))
+    .filter((cl) => cl.km > 0.2 && cl.km < distance - 0.2)
     .sort((a, b) => a.km - b.km);
 
   let group = null;
@@ -142,7 +202,10 @@ function buildRoute(c, prefs, pace, considered, city) {
   }
 
   return {
-    id: `${tr.trail.id}-${tr.reversed ? 'r' : 'f'}-${dest?.id ?? 'free'}-${Math.round(distance * 10)}`,
+    id: `${tr.trail.id}-${tr.reversed ? 'r' : 'f'}-${dest?.id ?? 'free'}-${Math.round(s0 * 10)}-${Math.round(distance * 10)}`,
+    profile,
+    origin,
+    toStart: c.toStart,
     trail: tr.trail,
     reversed: tr.reversed,
     path,

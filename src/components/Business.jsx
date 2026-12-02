@@ -16,7 +16,7 @@ function metrics(b, localVisits, events) {
   const redeemed = Math.round(visits * (b.offer ? 0.6 + r() * 0.2 : 0));
   const repeat = Math.round(visits * (0.18 + r() * 0.15));
   const attendance = events.reduce((n, e) => n + e.going, 0);
-  const spend = { cafe: 9, hawker: 7, bakery: 11, restaurant: 26, brewery: 22, market: 18 }[b.type];
+  const spend = ({ cafe: 9, hawker: 7, bakery: 11, restaurant: 26, bar: 22, market: 18 }[b.type] ?? 12);
   const hours = Array.from({ length: 15 }, (_, i) => {
     const h = i + 6;
     const peak = Math.exp(-((h - 9.5) ** 2) / 3) * 1 + Math.exp(-((h - 17.5) ** 2) / 4) * 0.6;
@@ -26,7 +26,7 @@ function metrics(b, localVisits, events) {
   return { routed, selected, visits, redeemed, repeat, attendance, events, spend, revenue: visits * spend, hours, weeks };
 }
 
-const PLANS = [
+export const PLANS = [
   { id: 'listing', name: 'Local listing', price: '$49/mo', body: 'Appear as an organic pick when you fit a route. Basic dashboard.' },
   { id: 'route', name: 'Route stop', price: '$149/mo', body: 'Sponsored stop on suitable routes, plus an in-app offer.' },
   { id: 'destination', name: 'Featured destination', price: '$299/mo', body: 'Endpoint for group runs and rides, with reserved seating and offers.' },
@@ -38,7 +38,7 @@ const n = (x) => x.toLocaleString();
 
 export default function Business({ city, businessId }) {
   // Signed-in partners only ever see their own venue.
-  const id = city.businesses.some((x) => x.id === businessId) ? businessId : city.businesses[0].id;
+  const id = city.businesses.some((x) => x.id === businessId) ? businessId : city.businesses.find((x) => x.sample).id;
   const cur = city.currency;
   const [visits] = useStored('visits', {});
   const b = city.businesses.find((x) => x.id === id);
@@ -63,7 +63,7 @@ export default function Business({ city, businessId }) {
 
       <div className="biz-pick">
         <h2 className="biz-name">{b.name}</h2>
-        <Badge tier={b.tier} />
+        <Badge tier={b.tier} sample={b.sample} />
         <span className="muted small">Last 30 days · sample data{visits[id] ? ` + ${visits[id]} visit${visits[id] > 1 ? 's' : ''} from your test runs` : ''}</span>
       </div>
 
@@ -119,7 +119,7 @@ export default function Business({ city, businessId }) {
         </section>
       </div>
 
-      <div className="section-head"><h2>Ways to take part</h2><span className="muted small">Sample pricing</span></div>
+      <div className="section-head"><h2>Ways to take part</h2><a className="small" href="#/subscription">Manage subscription</a></div>
       <div className="plans">
         {PLANS.map((p) => (
           <article key={p.id} className={`plan ${plan === p.id ? 'current' : ''}`}>

@@ -1,22 +1,28 @@
 import { useStored } from '../store.js';
 import { fmtKm, fmtDuration, fmtPace } from '../geo.js';
-
-const SERVICES = ['Strava', 'Garmin Connect', 'Apple Health', 'Google Fit'];
+import { summarise } from '../integrations/strava.js';
+import { Trackers, useFeed } from './Connections.jsx';
 
 export default function You() {
   const [history, setHistory] = useStored('history', []);
   const [goal, setGoal] = useStored('goal', 20);
-  const [links, setLinks] = useStored('links', []);
+  const { feed } = useFeed();
+  const tracked = feed?.activities ?? [];
+  // Everything we know: routes done in RŌUTE plus the tracker feed. Routes you also recorded
+  // on your tracker (same day, distance within 5%) are counted once.
+  const own = history.map((h) => ({ ...h, source: 'route' }));
+  const dup = (a) => own.some((h) => h.at.slice(0, 10) === a.at.slice(0, 10) && Math.abs(h.distance - a.distance) / a.distance < 0.05);
+  const all = [...own, ...tracked.filter((a) => !dup(a))];
+  const stats = summarise(all);
+  const month = summarise(all.filter((a) => Date.now() - new Date(a.at) < 30 * 86400000));
+  const sourceNote = feed?.source === 'strava' ? 'Includes your Strava activities.' : feed?.source === 'sample' ? 'Includes sample activities, not your real data.' : 'Connect a tracker to include runs and rides you record elsewhere.';
 
   const weekStart = new Date();
   weekStart.setHours(0, 0, 0, 0);
   weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-  const thisWeek = history.filter((h) => new Date(h.at) >= weekStart).reduce((n, h) => n + h.distance, 0);
+  const thisWeek = all.filter((h) => new Date(h.at) >= weekStart).reduce((n, h) => n + h.distance, 0);
   const pct = Math.min(100, (thisWeek / goal) * 100);
 
-  const runs = history.filter((h) => h.activity === 'run');
-  const longest = history.reduce((m, h) => (h.distance > (m?.distance ?? 0) ? h : m), null);
-  const fastest = runs.reduce((m, h) => (h.minutes / h.distance < (m ? m.minutes / m.distance : Infinity) ? h : m), null);
   const places = new Set(history.map((h) => h.destId).filter(Boolean)).size;
 
   return (
@@ -48,11 +54,12 @@ export default function You() {
       </section>
 
       <div className="kpis">
-        <div className="kpi"><span>Routes completed</span><b>{history.length}</b></div>
-        <div className="kpi"><span>Total distance</span><b>{fmtKm(history.reduce((n, h) => n + h.distance, 0))}</b></div>
-        <div className="kpi"><span>Longest</span><b>{longest ? fmtKm(longest.distance) : '—'}</b></div>
-        <div className="kpi"><span>Best run pace</span><b>{fastest ? fmtPace(fastest.minutes / fastest.distance) : '—'}</b></div>
+        <div className="kpi"><span>Last 30 days</span><b>{fmtKm(month.km)}</b><small>{month.count} activit{month.count === 1 ? 'y' : 'ies'}</small></div>
+        <div className="kpi"><span>Average run pace</span><b>{stats.avgPace ? fmtPace(stats.avgPace) : '—'}</b><small>{stats.runKm ? `over ${fmtKm(stats.runKm)} of running` : 'no runs yet'}</small></div>
+        <div className="kpi"><span>Best run pace</span><b>{stats.best ? fmtPace(stats.best.minutes / stats.best.distance) : '—'}</b><small>{stats.best ? `${fmtKm(stats.best.distance)} · ${new Date(stats.best.at).toLocaleDateString()}` : '1 km or longer'}</small></div>
+        <div className="kpi"><span>Average ride speed</span><b>{stats.avgSpeed ? `${stats.avgSpeed.toFixed(1)} km/h` : '—'}</b><small>{stats.rideKm ? `over ${fmtKm(stats.rideKm)}` : 'no rides yet'}</small></div>
       </div>
+      <p className="muted small kpi-note">{sourceNote} Pace is total moving time divided by total distance.</p>
 
       <div className="section-head"><h2>History</h2>{history.length > 0 && <button className="btn ghost small" onClick={() => setHistory([])}>Clear</button>}</div>
       {history.length === 0 && <p className="muted">Complete a route and it shows up here, with any rewards you earned.</p>}
@@ -72,18 +79,29 @@ export default function You() {
         ))}
       </div>
 
-      <div className="section-head"><h2>Keep your tracker</h2></div>
-      <p className="muted small">RŌUTE focuses on discovery. Connect the app you already use and your activities sync both ways.</p>
-      <div className="links">
-        {SERVICES.map((s) => {
-          const on = links.includes(s);
-          return (
-            <button key={s} className={`link ${on ? 'on' : ''}`} onClick={() => setLinks(on ? links.filter((x) => x !== s) : [...links, s])}>
-              <span>{s}</span><small>{on ? 'Connected' : 'Connect'}</small>
-            </button>
-          );
-        })}
-      </div>
+      {tracked.length > 0 && (
+        <>
+          <div className="section-head"><h2>From your tracker</h2><span className="muted small">{feed.source === 'sample' ? 'Sample data' : 'Strava'}</span></div>
+          <div className="history">
+            {tracked.slice(0, 8).map((a) => (
+              <div key={a.id} className="h-item">
+                <div>
+                  <b>{a.name}</b>
+                  <p className="muted small">{new Date(a.at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {a.activity === 'ride' ? 'Ride' : 'Run'}</p>
+                </div>
+                <div className="h-stats">
+                  <span>{fmtKm(a.distance)}</span>
+                  <span>{a.activity === 'ride' ? `${(a.distance / (a.minutes / 60)).toFixed(1)} km/h` : fmtPace(a.minutes / a.distance)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div className="section-head"><h2>Keep your tracker</h2><a className="small" href="#/connections">Connected apps</a></div>
+      <p className="muted small">RŌUTE focuses on discovery. Connect the app you already use and your distance and pace are worked out from your real activities.</p>
+      <Trackers />
 
       <section className="card premium">
         <p className="eyebrow">RŌUTE Plus</p>

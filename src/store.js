@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 const KEY = 'detour:';
 
-function read(name, fallback) {
+export function read(name, fallback) {
   try {
     const v = localStorage.getItem(KEY + name);
     return v == null ? fallback : JSON.parse(v);
@@ -11,15 +11,17 @@ function read(name, fallback) {
   }
 }
 
+const listeners = new Map();
+
+/** Save a value and update every screen that shows it. */
 export function write(name, value) {
   try {
     localStorage.setItem(KEY + name, JSON.stringify(value));
   } catch {
     /* storage unavailable: keep in memory only */
   }
+  (listeners.get(name) ?? []).forEach((fn) => fn(value));
 }
-
-const listeners = new Map();
 
 /** useState that persists to localStorage and stays in sync across components. */
 export function useStored(name, fallback) {
@@ -33,7 +35,6 @@ export function useStored(name, fallback) {
   const update = (next) => {
     const v = typeof next === 'function' ? next(read(name, fallback)) : next;
     write(name, v);
-    (listeners.get(name) ?? []).forEach((fn) => fn(v));
   };
   return [value, update];
 }

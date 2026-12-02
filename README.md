@@ -10,7 +10,7 @@
 
 Sponsored places never improve a route's ranking. They appear only if they pass the same quality checks (distance, opening hours, rating, bike parking, group capacity), and they are always labelled.
 
-All businesses and numbers are sample data. Trails follow real paths, snapped with `node scripts/snap-trails.mjs <city>` (BRouter). Map tiles are from OpenStreetMap.
+Places on the map are real cafés, restaurants, bars, galleries, viewpoints and landmarks along each trail, chosen from official tourism, park and guide sources (each links its source) and placed with OpenStreetMap coordinates (`src/cities/places.js`). They are organic picks with no offers. Sponsored partners are made up and labelled "Sample partner"; business dashboard numbers are sample data.
 
 Each city lives in `src/cities/<city>.js` (trails, partner businesses, clubs, events, members) and is registered in `src/data.js`. To add a city, copy one of those files, add it to `CITIES`, then snap its trails.
 
@@ -18,3 +18,32 @@ Each city lives in `src/cities/<city>.js` (trails, partner businesses, clubs, ev
 npm install
 npm run dev
 ```
+
+## What's connected
+
+| Feature | Service | Needs |
+| --- | --- | --- |
+| Map | CARTO Positron tiles, © OpenStreetMap contributors | `VITE_CARTO_KEY` (free). Without it CARTO adds a watermark. |
+| Elevation and steepness | Open-Meteo Elevation API (Copernicus DEM GLO-90) | Nothing. Cached per trail in the browser. Open-Meteo's free tier is for non-commercial use. |
+| Your location | Browser geolocation | Permission prompt. Kept on the device. |
+| Activity feed (You page) | Strava, via `api/strava/*` Vercel functions | `VITE_STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`. New Strava apps start with 1 connected athlete until Strava reviews them. |
+| Music + guide ducking | Spotify Web API (PKCE) | `VITE_SPOTIFY_CLIENT_ID`. Spotify Premium; development-mode apps allow 5 users. Phones that block remote volume are paused instead. |
+| Music + guide ducking | Apple Music (MusicKit on the web), via `api/apple-music/token` | `APPLE_TEAM_ID`, `APPLE_MUSIC_KEY_ID`, `APPLE_MUSIC_PRIVATE_KEY`. Music plays inside the app. |
+| Audio guide voice | Browser speech synthesis | Nothing. |
+
+| Payments | Stripe Checkout, Billing portal and Connect, via `api/payments/*` | `STRIPE_SECRET_KEY`, `ADMIN_TOKEN`. Without it, paid events can be reserved (pay at the event) and businesses stay on the free pilot. |
+
+Garmin Connect (new API access paused), Apple Health (no web API) and Google Fit (API shuts down end of 2026) are shown as coming soon.
+
+See `.env.example` for every setting. Sign-in is still a prototype: there is no account backend, so business dashboards are not protected yet.
+
+## Payments
+
+RŌUTE collects every payment on its own Stripe account.
+
+- **Businesses pay RŌUTE**: monthly plans (`/api/payments/business`, Stripe Checkout subscription) and a one-off fee per sponsored event listing. Prices are set on the server (`api/payments/_stripe.js`). Invoices, card changes and cancellations go through Stripe's billing portal.
+- **Participants pay for events** (coach classes, sponsored events with a fee) at registration (`/api/payments/checkout`). The money stays with RŌUTE.
+- **Hosts are paid after the event**: an admin calls `POST /api/payments/release` with `Authorization: Bearer $ADMIN_TOKEN` and `{ "eventId": "<event or series date id>" }`. Each successful registration payment is transferred to the host's connected Stripe account minus `PLATFORM_FEE_PERCENT` (refunds deducted), tied to the original charge, and marked so it can't be paid twice.
+- **Hosts set up payouts** with Stripe Connect Express from the coaching dashboard or Billing page (`/api/payments/connect`). Hosts in a different country from the platform account sign Stripe's recipient agreement; check Stripe's cross-border transfer rules for Canada ↔ Singapore before launch.
+
+Known gap: events are stored in the browser in this prototype, so the checkout endpoint can only bound the price, not look it up. Move events to a database and price them server-side before taking real money. Coach verification also needs a real review step; the "Approve myself" button is for the prototype only.

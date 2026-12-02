@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { CITY_LIST } from '../data.js';
+import { morph } from '../motion.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** A display name from an email address: "maya.chen@x.com" → "Maya Chen". */
+const coachIdFrom = (email) => email.split('@')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30) || 'coach';
 const nameFrom = (email) =>
   email.split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') || 'Member';
 
@@ -29,7 +31,7 @@ export default function Entry({ onSignIn }) {
   const [venue, setVenue] = useState('');
   const [error, setError] = useState('');
 
-  const pick = (r) => { setRole(r); setError(''); };
+  const pick = (r) => r !== role && morph(() => { setRole(r); setError(''); }, 'seg');
 
   const submit = (e) => {
     e.preventDefault();
@@ -40,6 +42,8 @@ export default function Entry({ onSignIn }) {
     if (role === 'business') {
       const [city, businessId] = venue.split('/');
       onSignIn({ role, email: mail, name: nameFrom(mail), city, businessId });
+    } else if (role === 'coach') {
+      onSignIn({ role, email: mail, name: nameFrom(mail), coachId: coachIdFrom(mail) });
     } else {
       onSignIn({ role, email: mail, name: nameFrom(mail) });
     }
@@ -48,7 +52,9 @@ export default function Entry({ onSignIn }) {
   const demo = () => {
     if (role === 'business') {
       const city = CITY_LIST[0];
-      onSignIn({ role, email: 'demo@business.route', name: 'Demo Partner', city: city.id, businessId: city.businesses[0].id });
+      onSignIn({ role, email: 'demo@business.route', name: 'Demo Partner', city: city.id, businessId: city.businesses.find((b) => b.sample).id });
+    } else if (role === 'coach') {
+      onSignIn({ role, email: 'coach@route.app', name: 'Demo Coach', coachId: 'demo-coach' });
     } else {
       onSignIn({ role, email: 'demo@route.app', name: 'Demo Runner' });
     }
@@ -74,13 +80,16 @@ export default function Entry({ onSignIn }) {
         <form className="entry-card" onSubmit={submit} noValidate>
           <h2>Sign in</h2>
           <div className="seg entry-roles" role="tablist" aria-label="Account type">
-            <button type="button" role="tab" aria-selected={role === 'user'} className={role === 'user' ? 'on' : ''} onClick={() => pick('user')}>Runner or rider</button>
-            <button type="button" role="tab" aria-selected={role === 'business'} className={role === 'business' ? 'on' : ''} onClick={() => pick('business')}>Business</button>
+            <button type="button" role="tab" aria-selected={role === 'user'} className={role === 'user' ? 'on' : ''} style={role === 'user' ? { viewTransitionName: 'role-pill' } : undefined} onClick={() => pick('user')}>Runner or rider</button>
+            <button type="button" role="tab" aria-selected={role === 'coach'} className={role === 'coach' ? 'on' : ''} style={role === 'coach' ? { viewTransitionName: 'role-pill' } : undefined} onClick={() => pick('coach')}>Coach</button>
+            <button type="button" role="tab" aria-selected={role === 'business'} className={role === 'business' ? 'on' : ''} style={role === 'business' ? { viewTransitionName: 'role-pill' } : undefined} onClick={() => pick('business')}>Business</button>
           </div>
           <p className="muted small entry-for">
             {role === 'user'
               ? 'Plan routes, join group outings and track your progress.'
-              : 'See verified visits, offers redeemed and peak times for your venue.'}
+              : role === 'coach'
+                ? 'Get verified, run paid classes and build your reviews. You can still plan your own routes.'
+                : 'See verified visits, offers redeemed and peak times for your venue.'}
           </p>
 
           <label className="field">
@@ -98,7 +107,7 @@ export default function Entry({ onSignIn }) {
                 <option value="">Choose your venue</option>
                 {CITY_LIST.map((c) => (
                   <optgroup key={c.id} label={c.name}>
-                    {c.businesses.map((b) => <option key={b.id} value={`${c.id}/${b.id}`}>{b.name}</option>)}
+                    {c.businesses.filter((b) => b.sample).map((b) => <option key={b.id} value={`${c.id}/${b.id}`}>{b.name} (sample)</option>)}
                   </optgroup>
                 ))}
               </select>
@@ -107,8 +116,8 @@ export default function Entry({ onSignIn }) {
 
           {error && <p className="warn" role="alert">{error}</p>}
 
-          <button type="submit" className="btn primary big">{role === 'business' ? 'Sign in to the dashboard' : 'Sign in'}</button>
-          <button type="button" className="btn ghost" onClick={demo}>{role === 'business' ? 'Try the demo business' : 'Try the demo account'}</button>
+          <button type="submit" className="btn primary big">{role === 'business' ? 'Sign in to the dashboard' : role === 'coach' ? 'Sign in as a coach' : 'Sign in'}</button>
+          <button type="button" className="btn ghost" onClick={demo}>{role === 'business' ? 'Try the demo business' : role === 'coach' ? 'Try the demo coach' : 'Try the demo account'}</button>
           <p className="muted small entry-note">Prototype: there are no real accounts yet. Any email and a 6+ character password signs you in on this device.</p>
         </form>
       </section>

@@ -1,5 +1,9 @@
-import { useState } from 'react';
-import { planRoute } from '../planner.js';
+import { useEffect, useState } from 'react';
+import { planRoute, STEEPNESS } from '../planner.js';
+import { locate, useLocation } from '../location.js';
+import { hav } from '../geo.js';
+import { ELEVATION_CREDIT } from '../elevation.js';
+import { morph } from '../motion.js';
 import { destTypesFor } from '../data.js';
 import { fmtKm, fmtDuration, fmtPace } from '../geo.js';
 import { useStored } from '../store.js';
@@ -15,10 +19,17 @@ const MODES = [
 export const DEFAULT_PREFS = {
   activity: 'run', distance: 7, difficulty: 'moderate', scenery: ['waterfront'],
   destType: 'cafe', mode: 'destination', groupSize: 1, startHour: 9,
+  steepness: 'any', start: 'anywhere', startWithinKm: 3,
 };
 
 export default function Discover({ city, route, setRoute, onStart }) {
-  const [prefs, setPrefs] = useStored('prefs', DEFAULT_PREFS);
+  const [stored, setPrefs] = useStored('prefs', DEFAULT_PREFS);
+  const prefs = { ...DEFAULT_PREFS, ...stored };
+  const loc = useLocation();
+  // A location in another city can't be used to start a route here.
+  const inCity = loc.pos && hav(loc.pos, city.center) < 40;
+  const wantsLoc = prefs.start !== 'anywhere';
+  useEffect(() => { if (wantsLoc && !loc.pos && !loc.loading && !loc.error) locate(); }, [wantsLoc]);
   const [seed, setSeed] = useState(0);
   const [empty, setEmpty] = useState(false);
   const set = (k, v) => setPrefs((p) => ({ ...p, [k]: v }));
@@ -29,7 +40,8 @@ export default function Discover({ city, route, setRoute, onStart }) {
 
   const generate = (nextSeed = 0) => {
     const p = { ...prefs, city: city.id, destType, scenery, groupSize: prefs.mode === 'social' ? Math.max(prefs.groupSize, 6) : prefs.groupSize };
-    const r = planRoute(p, nextSeed);
+    const origin = wantsLoc && inCity ? loc.pos : null;
+    const r = planRoute(wantsLoc && !origin ? { ...p, start: 'anywhere' } : p, nextSeed, origin);
     setSeed(nextSeed);
     setEmpty(!r);
     setRoute(r);
@@ -57,7 +69,8 @@ export default function Discover({ city, route, setRoute, onStart }) {
         <Field label="Mode">
           <div className="modes">
             {MODES.map((m) => (
-              <button type="button" key={m.id} className={`mode ${prefs.mode === m.id ? 'on' : ''}`} onClick={() => set('mode', m.id)}>
+              <button type="button" key={m.id} className={`mode ${prefs.mode === m.id ? 'on' : ''}`} style={prefs.mode === m.id ? { viewTransitionName: 'mode-card' } : undefined}
+                onClick={() => prefs.mode !== m.id && morph(() => set('mode', m.id), 'seg')}>
                 <b>{m.label}</b><span>{m.hint}</span>
               </button>
             ))}
@@ -72,6 +85,27 @@ export default function Discover({ city, route, setRoute, onStart }) {
         <Field label="Difficulty">
           <Seg value={prefs.difficulty} onChange={(v) => set('difficulty', v)}
             options={[{ id: 'easy', label: 'Easy' }, { id: 'moderate', label: 'Moderate' }, { id: 'hard', label: 'Hard' }]} />
+        </Field>
+
+        <Field label="Steepness">
+          <Seg value={prefs.steepness} onChange={(v) => set('steepness', v)}
+            options={[{ id: 'flat', label: `Flat (≤${STEEPNESS.flat}%)` }, { id: 'rolling', label: `Rolling (≤${STEEPNESS.rolling}%)` }, { id: 'any', label: 'Any hills' }]} />
+        </Field>
+
+        <Field label={prefs.start === 'within' ? `Start · within ${prefs.startWithinKm} km of me` : 'Start'}>
+          <Seg value={prefs.start} onChange={(v) => set('start', v)}
+            options={[{ id: 'anywhere', label: 'Anywhere' }, { id: 'here', label: 'From me' }, { id: 'within', label: 'Near me' }]} />
+          {prefs.start === 'within' && (
+            <input type="range" min={0.5} max={15} step={0.5} value={prefs.startWithinKm} aria-label="How far away the start can be"
+              onChange={(e) => set('startWithinKm', Number(e.target.value))} />
+          )}
+          {wantsLoc && (
+            loc.loading ? <p className="loc-note">Finding you…</p>
+              : loc.error ? <p className="loc-note warn">{loc.error} <button type="button" className="linkish" onClick={locate}>Try again</button></p>
+                : loc.pos && !inCity ? <p className="loc-note warn">You're not in {city.name} right now, so routes will start anywhere in the city.</p>
+                  : loc.pos ? <p className="loc-note">{prefs.start === 'here' ? 'Routes will start at the nearest trail point to you.' : `Routes will start within ${prefs.startWithinKm} km of you.`} Your location stays on this device.</p>
+                    : null
+          )}
         </Field>
 
         <Field label="Scenery">
@@ -110,8 +144,8 @@ export default function Discover({ city, route, setRoute, onStart }) {
           )}
         </div>
 
-        <button className="btn primary big" type="submit">Plan my route</button>
-        {empty && <p className="warn">No route fits all of that. Try another destination type, a later start time or a different distance.</p>}
+        <button className="btn primary big cta" type="submit">Plan my route</button>
+        {empty && <p className="warn">No route fits all of that. Try another destination type, a later start time, a different distance{wantsLoc ? ' or a wider start distance' : ''}.</p>}
       </form>
     </div>
   );
@@ -163,11 +197,18 @@ function RouteDetails({ route, onBack, onShuffle, onStart }) {
         <Stat k="Time" v={fmtDuration(route.minutes)} />
         <Stat k={prefs.activity === 'ride' ? 'Speed' : 'Pace'} v={prefs.activity === 'ride' ? `${Math.round(60 / route.pace)} km/h` : fmtPace(route.pace)} />
         <Stat k="Climb" v={`${route.gain} m`} />
+        {route.profile && <Stat k="Steepest" v={`${Math.abs(route.profile.maxGrade)}%`} />}
         <Stat k="Energy" v={`~${route.kcal} kcal`} />
       </div>
 
+      {route.toStart != null && route.origin && (
+        <p className="loc-note">The start is {fmtKm(route.toStart)} from you{route.toStart > 0.05 ? ' (dotted line on the map)' : ''}.</p>
+      )}
+
+      {!surprise && route.profile && <ElevationProfile profile={route.profile} />}
+
       <div className="actions">
-        <button className="btn primary big" onClick={onStart}>Start {prefs.activity === 'ride' ? 'ride' : 'run'}</button>
+        <button className="btn primary big cta" onClick={onStart}>Start {prefs.activity === 'ride' ? 'ride' : 'run'}</button>
         <button className="btn ghost" onClick={onShuffle}>Another route</button>
       </div>
 
@@ -202,7 +243,7 @@ function RouteDetails({ route, onBack, onShuffle, onStart }) {
       <section className="card note">
         <h3>Why this route</h3>
         <p className="muted">
-          Picked from {route.considered} options on distance, scenery and difficulty. Sponsored places never move a route up the list.
+          Picked from {route.considered} options on distance, scenery, difficulty and steepness. Sponsored places never move a route up the list.
           They only appear when they pass the same checks as everyone else.
         </p>
       </section>
@@ -227,6 +268,29 @@ function RouteDetails({ route, onBack, onShuffle, onStart }) {
         )}
       </section>
     </div>
+  );
+}
+
+function ElevationProfile({ profile }) {
+  const { points, low, high, gain, loss, maxGrade } = profile;
+  const W = 400;
+  const H = 84;
+  const span = Math.max(10, high - low);
+  const total = points.at(-1).km || 1;
+  const xy = points.map((p) => [(p.km / total) * W, H - 6 - ((p.ele - low) / span) * (H - 16)]);
+  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+  return (
+    <section className="elev" aria-label={`Elevation from ${low} to ${high} metres, ${gain} metres of climbing`}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-hidden="true">
+        <path className="area" d={`${line}L${W} ${H}L0 ${H}Z`} />
+        <path className="line" d={line} vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className="elev-meta">
+        <span><b>{gain} m</b> up · <b>{loss} m</b> down</span>
+        <span>{low}–{high} m · steepest <b>{Math.abs(maxGrade)}%</b></span>
+      </div>
+      <p className="muted small">{ELEVATION_CREDIT}</p>
+    </section>
   );
 }
 

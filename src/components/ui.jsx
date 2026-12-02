@@ -1,11 +1,17 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { fmtKm } from '../geo.js';
+import { morph, nextName } from '../motion.js';
+import { hoursText } from '../planner.js';
+import { TYPE_LABELS } from '../data.js';
 
 export function Seg({ value, onChange, options }) {
+  const name = useRef(nextName('seg')).current;
   return (
     <div className="seg" role="radiogroup">
       {options.map((o) => (
-        <button type="button" key={o.id} role="radio" aria-checked={value === o.id} className={value === o.id ? 'on' : ''} onClick={() => onChange(o.id)}>
+        <button type="button" key={o.id} role="radio" aria-checked={value === o.id} className={value === o.id ? 'on' : ''}
+          style={value === o.id ? { viewTransitionName: name } : undefined}
+          onClick={() => value !== o.id && morph(() => onChange(o.id), 'seg')}>
           {o.label}
         </button>
       ))}
@@ -19,27 +25,34 @@ const LABELS = {
   destination: { text: 'Sponsored destination', cls: 'b-sponsored' },
 };
 
-export function Badge({ tier }) {
+export function Badge({ tier, sample }) {
   const l = LABELS[tier];
-  return <span className={`badge ${l.cls}`}>{l.text}</span>;
+  return (
+    <span className="badges">
+      <span className={`badge ${l.cls}`}>{l.text}</span>
+      {sample && <span className="badge b-sample" title="Made up for this demo">Sample partner</span>}
+    </span>
+  );
 }
 
 export function StopCard({ business: b, role, at, elig }) {
   const [open, setOpen] = useState(false);
   const amenities = [b.water && 'Water refill', b.washroom && 'Washroom', b.bike && 'Bike parking'].filter(Boolean);
+  const type = TYPE_LABELS[b.type] ?? b.type;
   return (
     <div className="stop">
       <div className="stop-top">
         <div>
           <b>{b.name}</b>
           <p className="muted small">
-            {role === 'stop' ? `At ${fmtKm(at)}` : 'Finish'} · {b.type} · {b.rating}&#9733; · open {b.open}:00&ndash;{b.close}:00
+            {role === 'stop' ? `At ${fmtKm(at)}` : role === 'destination' ? 'Finish' : 'Nearby'} · {type}{b.rating ? <> · {b.rating}&#9733;</> : null} · {hoursText(b)}
           </p>
         </div>
-        <Badge tier={b.tier} />
+        <Badge tier={b.tier} sample={b.sample} />
       </div>
       {b.offer && <p className="offer">{b.offer}</p>}
-      <p className="small">{b.perk}{amenities.length ? ` · ${amenities.join(' · ')}` : ''}</p>
+      <p className="small">{b.real ? b.about : b.perk}{amenities.length ? ` · ${amenities.join(' · ')}` : ''}</p>
+      {b.source && <p className="source small"><a href={b.source} target="_blank" rel="noreferrer">Source</a> · map data © OpenStreetMap</p>}
       {elig && (
         <>
           <button className="linkish" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Why is this here?'}</button>

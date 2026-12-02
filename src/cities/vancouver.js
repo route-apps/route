@@ -1,7 +1,8 @@
 import { day } from './util.js';
+import { VANCOUVER_PLACES } from './places.js';
 
 // City: Vancouver. Trails follow real public paths (simplified);
-// every business is a fictional sample partner for this demo.
+// places are real (places.js); sponsored partners are labelled samples.
 
 const TRAILS = [
   {
@@ -112,23 +113,27 @@ const TRAILS = [
   },
 ];
 
-// Fictional partner businesses. tier: 'organic' | 'route' (sponsored stop) | 'destination' (sponsored destination)
-const BUSINESSES = [
-  { id: 'tidewater', name: 'Tidewater Coffee Co.', type: 'cafe', pos: [49.2878, -123.1428], rating: 4.7, open: 6, close: 18, bike: true, capacity: 20, washroom: true, water: true, tier: 'destination', offer: 'Free drip coffee after a completed route', perk: 'Reserved long table for groups on Saturdays' },
-  { id: 'harbourcrust', name: 'Harbour Crust Bakery', type: 'bakery', pos: [49.2898, -123.1258], rating: 4.6, open: 7, close: 17, bike: true, capacity: 8, washroom: false, water: true, tier: 'route', offer: '20% off any pastry', perk: 'Free water refill station' },
-  { id: 'prospect', name: 'Lookout Kiosk', type: 'cafe', pos: [49.3128, -123.1412], rating: 4.2, open: 9, close: 16, bike: true, capacity: 6, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Washrooms and a view of the bridge' },
-  { id: 'saltline', name: 'Saltline Kitchen', type: 'restaurant', pos: [49.2752, -123.1525], rating: 4.5, open: 8, close: 22, bike: true, capacity: 30, washroom: true, water: true, tier: 'destination', offer: 'Runner’s breakfast for $12', perk: 'Bike corral for 25' },
-  { id: 'creekside', name: 'Creekside Market Hall', type: 'market', pos: [49.2713, -123.129], rating: 4.6, open: 9, close: 19, bike: true, capacity: 50, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Indoor market, lots of choice' },
-  { id: 'domeroast', name: 'Dome Roasters', type: 'cafe', pos: [49.2718, -123.1048], rating: 4.8, open: 6, close: 17, bike: true, capacity: 15, washroom: true, water: true, tier: 'route', offer: 'Free cold brew top-up', perk: 'Water refill + bike pump' },
-  { id: 'villagebrew', name: 'Village Brewhouse', type: 'brewery', pos: [49.2695, -123.1115], rating: 4.4, open: 11, close: 23, bike: true, capacity: 40, washroom: true, water: true, tier: 'destination', offer: 'Second pint on us for groups of 4+', perk: 'Group patio booking' },
-  { id: 'jerichojuice', name: 'Jericho Juice Shack', type: 'cafe', pos: [49.2722, -123.1945], rating: 4.5, open: 8, close: 18, bike: true, capacity: 10, washroom: false, water: true, tier: 'route', offer: 'Free electrolyte shot', perk: 'Free samples on Sunday mornings' },
-  { id: 'banksbistro', name: 'Banks Beach Bistro', type: 'restaurant', pos: [49.2765, -123.2185], rating: 4.1, open: 10, close: 20, bike: false, capacity: 12, washroom: true, water: false, tier: 'destination', offer: '15% off lunch', perk: 'Beachfront seating' },
-  { id: 'mainstreetloaf', name: 'Main Street Loaf', type: 'bakery', pos: [49.2615, -123.1012], rating: 4.7, open: 7, close: 16, bike: true, capacity: 10, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Sourdough worth the detour' },
-  { id: 'summitcafe', name: 'Summit Garden Café', type: 'cafe', pos: [49.2422, -123.1118], rating: 4.6, open: 8, close: 17, bike: true, capacity: 25, washroom: true, water: true, tier: 'destination', offer: 'Free coffee with a completed climb', perk: 'Best view in the city' },
-  { id: 'cambiecantina', name: 'Cambie Cantina', type: 'restaurant', pos: [49.2632, -123.1152], rating: 4.3, open: 11, close: 22, bike: true, capacity: 35, washroom: true, water: true, tier: 'route', offer: 'Free chips & salsa for groups', perk: 'Big tables' },
-  { id: 'quaymarket', name: 'Quayside Market Stalls', type: 'market', pos: [49.3095, -123.0835], rating: 4.5, open: 9, close: 19, bike: true, capacity: 60, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Ferry back downtown' },
-  { id: 'shipwright', name: 'Shipwright Ales', type: 'brewery', pos: [49.3112, -123.0748], rating: 4.6, open: 12, close: 23, bike: true, capacity: 45, washroom: true, water: true, tier: 'destination', offer: 'Free tasting flight for groups', perk: 'Secure bike racks' },
-  { id: 'moodycoffee', name: 'Mill & Moody Coffee', type: 'cafe', pos: [49.3088, -123.0458], rating: 4.4, open: 7, close: 17, bike: true, capacity: 12, washroom: true, water: true, tier: 'route', offer: '$1 off any drink', perk: 'Water refill' },
+// Made-up sponsored partners, kept as clearly labelled samples so the sponsored flow and business demo work.
+// tier: 'route' (sponsored stop) | 'destination' (sponsored destination). Real places come from places.js.
+const SAMPLES = [
+  { sample: true, id: 'tidewater', name: 'Tidewater Coffee Co.', type: 'cafe', pos: [49.2878, -123.1428], rating: 4.7, open: 6, close: 18, bike: true, capacity: 20, washroom: true, water: true, tier: 'destination', offer: 'Free drip coffee after a completed route', perk: 'Reserved long table for groups on Saturdays' },
+  { sample: true, id: 'harbourcrust', name: 'Harbour Crust Bakery', type: 'bakery', pos: [49.2898, -123.1258], rating: 4.6, open: 7, close: 17, bike: true, capacity: 8, washroom: false, water: true, tier: 'route', offer: '20% off any pastry', perk: 'Free water refill station' },
+  { sample: true, id: 'saltline', name: 'Saltline Kitchen', type: 'restaurant', pos: [49.2752, -123.1525], rating: 4.5, open: 8, close: 22, bike: true, capacity: 30, washroom: true, water: true, tier: 'destination', offer: 'Runner’s breakfast for $12', perk: 'Bike corral for 25' },
+  { sample: true, id: 'domeroast', name: 'Dome Roasters', type: 'cafe', pos: [49.2718, -123.1048], rating: 4.8, open: 6, close: 17, bike: true, capacity: 15, washroom: true, water: true, tier: 'route', offer: 'Free cold brew top-up', perk: 'Water refill + bike pump' },
+  { sample: true, id: 'villagebrew', name: 'Village Brewhouse', type: 'bar', pos: [49.2695, -123.1115], rating: 4.4, open: 11, close: 23, bike: true, capacity: 40, washroom: true, water: true, tier: 'destination', offer: 'Second pint on us for groups of 4+', perk: 'Group patio booking' },
+  { sample: true, id: 'jerichojuice', name: 'Jericho Juice Shack', type: 'cafe', pos: [49.2722, -123.1945], rating: 4.5, open: 8, close: 18, bike: true, capacity: 10, washroom: false, water: true, tier: 'route', offer: 'Free electrolyte shot', perk: 'Free samples on Sunday mornings' },
+  { sample: true, id: 'banksbistro', name: 'Banks Beach Bistro', type: 'restaurant', pos: [49.2765, -123.2185], rating: 4.1, open: 10, close: 20, bike: false, capacity: 12, washroom: true, water: false, tier: 'destination', offer: '15% off lunch', perk: 'Beachfront seating' },
+  { sample: true, id: 'summitcafe', name: 'Summit Garden Café', type: 'cafe', pos: [49.2422, -123.1118], rating: 4.6, open: 8, close: 17, bike: true, capacity: 25, washroom: true, water: true, tier: 'destination', offer: 'Free coffee with a completed climb', perk: 'Best view in the city' },
+  { sample: true, id: 'cambiecantina', name: 'Cambie Cantina', type: 'restaurant', pos: [49.2632, -123.1152], rating: 4.3, open: 11, close: 22, bike: true, capacity: 35, washroom: true, water: true, tier: 'route', offer: 'Free chips & salsa for groups', perk: 'Big tables' },
+  { sample: true, id: 'shipwright', name: 'Shipwright Ales', type: 'bar', pos: [49.3112, -123.0748], rating: 4.6, open: 12, close: 23, bike: true, capacity: 45, washroom: true, water: true, tier: 'destination', offer: 'Free tasting flight for groups', perk: 'Secure bike racks' },
+  { sample: true, id: 'moodycoffee', name: 'Mill & Moody Coffee', type: 'cafe', pos: [49.3088, -123.0458], rating: 4.4, open: 7, close: 17, bike: true, capacity: 12, washroom: true, water: true, tier: 'route', offer: '$1 off any drink', perk: 'Water refill' },
+];
+
+// Sample coaches (made up for the demo). Real coaches sign up with a coach account and get verified.
+const COACHES = [
+  { id: 'maya', name: 'Coach Maya L.', activity: 'run', bio: 'Track and road coach focused on efficient form and smart pacing.', specialties: ['Intervals', '5K–half marathon', 'Form'], certs: ['Athletics Canada / NCCP Run Coach', 'Standard First Aid & CPR'], years: 8, sample: true },
+  { id: 'dev', name: 'Coach Dev P.', activity: 'run', bio: 'Helps new runners build confidence on hills and trails.', specialties: ['Beginners', 'Hills', 'Trail'], certs: ['RRCA Certified Running Coach', 'Wilderness First Aid'], years: 5, sample: true },
+  { id: 'elena', name: 'Coach Elena R.', activity: 'ride', bio: 'Group-ride skills and safe riding in traffic.', specialties: ['Pacelines', 'Bike handling', 'Commuting'], certs: ['Cycling Canada Community Coach', 'Standard First Aid & CPR'], years: 6, sample: true },
 ];
 
 const CLUBS = [
@@ -139,12 +144,16 @@ const CLUBS = [
 ];
 
 const EVENTS = [
-  { id: 'e1', title: 'Sunday Seawall 12K', activity: 'run', trail: 'seawall', distance: 12, start: day(((7 - new Date().getDay()) % 7) || 7, 8), pace: '5:30–6:15/km', level: 'All levels', club: 'dawnpatrol', end: 'tidewater', sponsored: true, spots: 30, going: 22, interests: ['coffee', 'social'] },
-  { id: 'e2', title: 'False Creek Brunch Ride', activity: 'ride', trail: 'falsecreek', distance: 8, start: day(2, 9, 30), pace: '18–22 km/h', level: 'Beginner', club: 'spokes', end: 'creekside', sponsored: false, spots: 20, going: 11, interests: ['food', 'easy'] },
+  { id: 'e1', recurring: 'weekly', title: 'Sunday Seawall 12K', activity: 'run', trail: 'seawall', distance: 12, start: day(((7 - new Date().getDay()) % 7) || 7, 8), pace: '5:30–6:15/km', level: 'All levels', club: 'dawnpatrol', end: 'tidewater', sponsored: true, spots: 30, going: 22, interests: ['coffee', 'social'] },
+  { id: 'e2', recurring: 'monthly', title: 'False Creek Brunch Ride', activity: 'ride', trail: 'falsecreek', distance: 8, start: day(2, 9, 30), pace: '18–22 km/h', level: 'Beginner', club: 'spokes', end: 'gimarket', sponsored: false, spots: 20, going: 11, interests: ['food', 'easy'] },
   { id: 'e3', title: 'Little Mountain Hill Repeats', activity: 'run', trail: 'littlemountain', distance: 7, start: day(1, 18, 30), pace: '4:45–5:15/km', level: 'Advanced', club: 'climbers', end: 'cambiecantina', sponsored: true, spots: 15, going: 9, interests: ['training'] },
-  { id: 'e4', title: 'Kits Sunset Social Run', activity: 'run', trail: 'kits', distance: 5, start: day(3, 17, 45), pace: '6:15–7:00/km', level: 'Beginner', club: 'trailmix', end: 'saltline', sponsored: true, spots: 25, going: 14, interests: ['beach', 'social'] },
-  { id: 'e5', title: 'North Shore Brewery Run', activity: 'run', trail: 'spirit', distance: 5, start: day(5, 14), pace: '5:45–6:30/km', level: 'Intermediate', club: 'dawnpatrol', end: 'shipwright', sponsored: true, spots: 24, going: 19, interests: ['social', 'brewery'] },
-  { id: 'e6', title: 'Mount Pleasant Bakery Crawl', activity: 'run', trail: 'littlemountain', distance: 6, start: day(6, 8, 30), pace: '6:00–6:45/km', level: 'All levels', club: 'trailmix', end: 'mainstreetloaf', sponsored: false, spots: 18, going: 7, interests: ['food', 'social'] },
+  { id: 'e4', recurring: 'weekly', title: 'Kits Sunset Social Run', activity: 'run', trail: 'kits', distance: 5, start: day(3, 17, 45), pace: '6:15–7:00/km', level: 'Beginner', club: 'trailmix', end: 'saltline', sponsored: true, spots: 25, going: 14, interests: ['beach', 'social'] },
+  { id: 'e5', recurring: 'weekly', title: 'North Shore Taproom Run', activity: 'run', trail: 'spirit', distance: 5, start: day(5, 14), pace: '5:45–6:30/km', level: 'Intermediate', club: 'dawnpatrol', end: 'shipwright', sponsored: true, price: 12, description: 'Entry includes a drink at the finish.', spots: 24, going: 19, interests: ['social', 'brewery'] },
+  { id: 'e6', recurring: 'monthly', title: 'Mount Pleasant Bakery Crawl', activity: 'run', trail: 'littlemountain', distance: 6, start: day(6, 8, 30), pace: '6:00–6:45/km', level: 'All levels', club: 'trailmix', end: 'fortyninth', sponsored: false, spots: 18, going: 7, interests: ['food', 'social'] },
+  // Sample paid events: a sponsored event with a small fee, and classes by (sample) verified coaches.
+  { id: 'c-v1', recurring: 'weekly', kind: 'instructional', title: 'Track Intervals Clinic', activity: 'run', trail: 'falsecreek', distance: 6, start: day(4, 18), pace: 'Any pace', level: 'Intermediate', host: 'Coach Maya L.', coachId: 'maya', hostVerified: true, end: 'scienceworld', spots: 12, going: 7, price: 25, description: 'Drills, 6 × 800 m and a cool-down, with form feedback from a certified coach.' },
+  { id: 'c-v2', recurring: 'weekly', kind: 'instructional', title: 'Hill Technique for Beginners', activity: 'run', trail: 'littlemountain', distance: 5, start: day(6, 9), pace: '6:30–7:30/km', level: 'Beginner', host: 'Coach Dev P.', coachId: 'dev', hostVerified: true, end: 'qepark', spots: 10, going: 4, price: 18, description: 'How to climb and descend efficiently, finishing at the top of Queen Elizabeth Park.' },
+  { id: 'c-v3', recurring: 'monthly', kind: 'instructional', title: 'Group Ride Skills: Pacelines', activity: 'ride', trail: 'kits', distance: 6, start: day(7, 8), pace: '20–24 km/h', level: 'Intermediate', host: 'Coach Elena R.', coachId: 'elena', hostVerified: true, end: 'jericho', spots: 8, going: 5, price: 30, description: 'Safe paceline riding, signals and rotations on a quiet stretch.' },
 ];
 
 // Sample members for pace matching
@@ -182,12 +191,13 @@ export default {
   zoom: 13,
   currency: '$',
   scenery: ['waterfront', 'park', 'beach', 'urban', 'hills', 'mountain views'],
-  destTypes: ['cafe', 'bakery', 'restaurant', 'brewery', 'market'],
+  destTypes: ['cafe', 'bakery', 'restaurant', 'bar', 'market', 'gallery', 'viewpoint', 'landmark'],
   // Long rides join snapped trails end to end.
   join: { grandtour: ['seawall', 'falsecreek', 'kits'] },
   trails: TRAILS,
-  businesses: BUSINESSES,
+  businesses: [...VANCOUVER_PLACES, ...SAMPLES],
   clubs: CLUBS,
+  coaches: COACHES,
   events: EVENTS,
   members: MEMBERS,
 };
