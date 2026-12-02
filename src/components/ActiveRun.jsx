@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { fmtKm, fmtDuration, fmtPace, nearestOnPath } from '../geo.js';
+import { fmtKm, fmtDuration, fmtPace, nearestOnPath, hav } from '../geo.js';
 import { useStored } from '../store.js';
 import { Badge } from './ui.jsx';
+import { useSettings } from './Profile.jsx';
+import { buildCues, splitLine } from '../guide.js';
+import { say, stopSpeaking, canSpeak, onSpeech } from '../voice.js';
+import MusicBar from './MusicBar.jsx';
 
 const SPEEDS = [30, 60, 120];
 
-export default function ActiveRun({ route, progress, setProgress, onExit }) {
+export default function ActiveRun({ route, progress, setProgress, onExit, places = [] }) {
   const { prefs } = route;
   const surprise = prefs.mode === 'surprise';
   const [running, setRunning] = useState(false);
@@ -21,6 +25,31 @@ export default function ActiveRun({ route, progress, setProgress, onExit }) {
   const [, setVisits] = useStored('visits', {});
   const seen = useRef(new Set());
   const visited = useRef(new Set());
+  const lastFix = useRef(null);
+  const [settings, setSettings] = useSettings();
+  const [spoken, setSpoken] = useState('');
+  const said = useRef(new Set());
+  const cues = useMemo(
+    () => buildCues(route, { surroundings: settings.surroundings, places, activity: prefs.activity }),
+    [route.id, settings.surroundings],
+  );
+  const guideOn = settings.audioGuide && canSpeak();
+
+  useEffect(() => onSpeech(setSpoken), []);
+  useEffect(() => () => stopSpeaking(), []);
+
+  // Audio guide: speak each cue once as you reach it. Cues more than 300 m behind
+  // (after a skip or a fast demo replay) are dropped rather than read out late.
+  useEffect(() => {
+    if (!guideOn || (!running && !gps)) return;
+    for (const [i, c] of cues.entries()) {
+      if (c.km > progress || said.current.has(i)) continue;
+      said.current.add(i);
+      if (c.kind !== 'turn' && c.kind !== 'finish' && progress - c.km > 0.3) continue;
+      const text = c.kind === 'split' ? splitLine(c.split, elapsed || (c.split * route.pace), prefs.activity) : c.text;
+      say(text, { urgent: c.urgent });
+    }
+  }, [progress, running, gps, guideOn]);
 
   const done = progress >= route.distance - 0.005;
 
@@ -43,6 +72,7 @@ export default function ActiveRun({ route, progress, setProgress, onExit }) {
     const id = navigator.geolocation.watchPosition(
       (pos) => {
         const p = [pos.coords.latitude, pos.coords.longitude];
+        lastFix.current = p;
         const near = nearestOnPath(route.path, route.cum, p);
         if (near.d > 0.25) { setGpsError(`You are ${fmtKm(near.d)} from the route. Head to the start to begin.`); return; }
         setGpsError('');
@@ -78,7 +108,8 @@ export default function ActiveRun({ route, progress, setProgress, onExit }) {
     if (!done || reward) return;
     setRunning(false);
     const coverage = gps ? Math.min(1, visited.current.size / Math.max(1, Math.round(route.distance * 10))) : 1;
-    const endDist = 0; // simulated arrivals end exactly at the destination
+    // With GPS, the last fix must be within 50 m of the finish; demo playback ends exactly there.
+    const endDist = gps && lastFix.current ? hav(lastFix.current, route.endPoint) : 0;
     const verified = coverage >= 0.8 && endDist < 0.05;
     const code = `RTE-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const entry = {
@@ -128,7 +159,7 @@ export default function ActiveRun({ route, progress, setProgress, onExit }) {
         ) : (
           <p className="muted">Saved to your history.{route.dest ? ` ${route.dest.name} has no active offer today.` : ''}</p>
         )}
-        <button className="btn primary big" onClick={onExit}>Done</button>
+        <button className="btn primary big cta" onClick={onExit}>Done</button>
       </div>
     );
   }
@@ -150,7 +181,7 @@ export default function ActiveRun({ route, progress, setProgress, onExit }) {
       {surprise && nextClue && <p className="hint">Next clue unlocks at {fmtKm(nextClue.km)}.</p>}
 
       <div className="actions">
-        {!gps && <button className="btn primary big" onClick={() => setRunning(!running)}>{running ? 'Pause' : progress > 0 ? 'Resume' : 'Start'}</button>}
+        {!gps && <button className="btn primary big cta" onClick={() => setRunning(!running)}>{running ? 'Pause' : progress > 0 ? 'Resume' : 'Start'}</button>}
         <button className={`btn ${gps ? 'primary big' : 'ghost'}`} onClick={() => { setGps(!gps); setRunning(false); }}>{gps ? 'Stop GPS tracking' : 'Use my GPS'}</button>
       </div>
       {!gps && (
@@ -160,6 +191,18 @@ export default function ActiveRun({ route, progress, setProgress, onExit }) {
         </div>
       )}
       {gpsError && <p className="warn">{gpsError}</p>}
+
+      <section className="card guide">
+        <div className="guide-top">
+          <h3>Audio guide</h3>
+          {canSpeak()
+            ? <button type="button" role="switch" aria-checked={settings.audioGuide} aria-label="Audio guide" className={`switch ${settings.audioGuide ? 'on' : ''}`} onClick={() => { if (settings.audioGuide) stopSpeaking(); setSettings({ audioGuide: !settings.audioGuide }); }}><i /></button>
+            : <span className="muted small">This browser can't speak</span>}
+        </div>
+        {guideOn && <p className="muted small">{spoken ? <>&ldquo;{spoken}&rdquo;</> : 'Turns, checkpoints and splits are read out as you go.'}</p>}
+        <label className="toggle"><input type="checkbox" checked={settings.surroundings} onChange={(e) => setSettings({ surroundings: e.target.checked })} /> Tell me about my surroundings</label>
+        <MusicBar />
+      </section>
 
       <section className="card">
         <h3>Safety</h3>

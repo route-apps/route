@@ -1,7 +1,8 @@
 import { day } from './util.js';
+import { SINGAPORE_PLACES } from './places.js';
 
 // City: Singapore. Trails follow real public paths and park connectors (snapped
-// with scripts/snap-trails.mjs); every business is a fictional sample partner.
+// with scripts/snap-trails.mjs); places are real (places.js); sponsored partners are labelled samples.
 
 const TRAILS = [
   {
@@ -121,28 +122,28 @@ const TRAILS = [
   },
 ];
 
-// Fictional partner businesses. tier: 'organic' | 'route' (sponsored stop) | 'destination' (sponsored destination)
-const BUSINESSES = [
-  { id: 'sg-baylight', name: 'Baylight Coffee Bar', type: 'cafe', pos: [1.2900, 103.8550], rating: 4.6, open: 7, close: 22, bike: true, capacity: 20, washroom: true, water: true, tier: 'destination', offer: 'Free iced kopi after a completed route', perk: 'Bike rack and water refill' },
-  { id: 'sg-bayhawker', name: 'Bayfront Hawker Hall', type: 'hawker', pos: [1.2898, 103.8565], rating: 4.5, open: 11, close: 23, bike: true, capacity: 120, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Satay and sugarcane juice by the water' },
-  { id: 'sg-helixjuice', name: 'Helix Juice Co.', type: 'cafe', pos: [1.2848, 103.8600], rating: 4.4, open: 8, close: 21, bike: true, capacity: 10, washroom: false, water: true, tier: 'route', offer: 'Free coconut water top-up', perk: 'Cold drinks halfway round the bay' },
-  { id: 'sg-quaykopi', name: 'Old Quay Kopitiam', type: 'cafe', pos: [1.2872, 103.8502], rating: 4.5, open: 6, close: 18, bike: true, capacity: 30, washroom: true, water: true, tier: 'route', offer: 'Kaya toast set for S$4', perk: 'Shophouse seating by the river' },
-  { id: 'sg-riverbrew', name: 'Riverside Brewworks', type: 'brewery', pos: [1.2896, 103.8457], rating: 4.4, open: 12, close: 24, bike: true, capacity: 50, washroom: true, water: true, tier: 'destination', offer: 'Free tasting paddle for groups of 4+', perk: 'Group tables on the quay' },
-  { id: 'sg-robertsonbake', name: 'Robertson Bakehouse', type: 'bakery', pos: [1.2906, 103.8393], rating: 4.7, open: 7, close: 17, bike: true, capacity: 14, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Croissants worth the extra kilometre' },
-  { id: 'sg-kimseng', name: 'Kim Seng Kitchen', type: 'restaurant', pos: [1.2929, 103.8364], rating: 4.5, open: 8, close: 22, bike: true, capacity: 40, washroom: true, water: true, tier: 'destination', offer: 'Runner’s brunch for S$15', perk: 'Big tables for groups' },
-  { id: 'sg-seabreeze', name: 'Seabreeze Café', type: 'cafe', pos: [1.2989, 103.8875], rating: 4.4, open: 7, close: 20, bike: true, capacity: 18, washroom: true, water: true, tier: 'route', offer: '$1 off any drink', perk: 'Bike pump and water refill' },
-  { id: 'sg-splash', name: 'Splash Point Smoothies', type: 'cafe', pos: [1.2984, 103.9002], rating: 4.3, open: 9, close: 21, bike: true, capacity: 12, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Shade and sea views' },
-  { id: 'sg-cove', name: 'Cove Pancake House', type: 'restaurant', pos: [1.3014, 103.9124], rating: 4.6, open: 8, close: 22, bike: true, capacity: 45, washroom: true, water: true, tier: 'destination', offer: 'Free pancake stack for groups of 4+', perk: 'Bike corral by the door' },
-  { id: 'sg-lagoon', name: 'Lagoon Hawker Village', type: 'hawker', pos: [1.3067, 103.9347], rating: 4.5, open: 10, close: 23, bike: true, capacity: 150, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Seafood and satay facing the sea' },
-  { id: 'sg-jetty', name: 'Jetty Tap House', type: 'brewery', pos: [1.3080, 103.9405], rating: 4.4, open: 12, close: 24, bike: true, capacity: 40, washroom: true, water: true, tier: 'destination', offer: 'Second pint on us for groups of 4+', perk: 'Secure bike parking' },
-  { id: 'sg-lookout', name: 'Hilltop Lookout Café', type: 'cafe', pos: [1.2720, 103.8182], rating: 4.5, open: 8, close: 21, bike: false, capacity: 30, washroom: true, water: true, tier: 'destination', offer: 'Free coffee after a completed climb', perk: 'Harbour views from the top' },
-  { id: 'sg-wavesbake', name: 'Waves Bakery', type: 'bakery', pos: [1.2766, 103.8160], rating: 4.4, open: 7, close: 18, bike: true, capacity: 10, washroom: false, water: true, tier: 'route', offer: '20% off any bun', perk: 'Water refill before the bridge' },
-  { id: 'sg-greenhouse', name: 'Greenhouse Café', type: 'cafe', pos: [1.2794, 103.7994], rating: 4.6, open: 9, close: 18, bike: true, capacity: 25, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Garden seating, very green' },
-  { id: 'sg-ridgeline', name: 'Ridgeline Kitchen', type: 'restaurant', pos: [1.2836, 103.7913], rating: 4.3, open: 10, close: 21, bike: true, capacity: 35, washroom: true, water: true, tier: 'destination', offer: 'Free iced tea with any main', perk: 'Air-conditioned recovery' },
-  { id: 'sg-oldline', name: 'Old Line Coffee', type: 'cafe', pos: [1.3587, 103.7682], rating: 4.6, open: 7, close: 19, bike: true, capacity: 20, washroom: true, water: true, tier: 'destination', offer: 'Free cold brew after a completed route', perk: 'Starts right at the trailhead' },
-  { id: 'sg-trussmarket', name: 'Truss Bridge Market', type: 'market', pos: [1.3372, 103.7806], rating: 4.4, open: 8, close: 19, bike: true, capacity: 60, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Fruit stalls and cold drinks' },
-  { id: 'sg-station', name: 'Station Bakery', type: 'bakery', pos: [1.3340, 103.7816], rating: 4.5, open: 7, close: 17, bike: true, capacity: 12, washroom: true, water: true, tier: 'route', offer: 'Free kaya bun with any drink', perk: 'Water refill + bike pump' },
-  { id: 'sg-corridorhawker', name: 'Corridor Hawker Corner', type: 'hawker', pos: [1.3110, 103.7882], rating: 4.6, open: 6, close: 21, bike: true, capacity: 100, washroom: true, water: true, tier: 'organic', offer: null, perk: 'Chwee kueh and kopi at the trail end' },
+// Made-up sponsored partners, kept as clearly labelled samples so the sponsored flow and business demo work.
+// tier: 'route' (sponsored stop) | 'destination' (sponsored destination). Real places come from places.js.
+const SAMPLES = [
+  { sample: true, id: 'sg-baylight', name: 'Baylight Coffee Bar', type: 'cafe', pos: [1.2900, 103.8550], rating: 4.6, open: 7, close: 22, bike: true, capacity: 20, washroom: true, water: true, tier: 'destination', offer: 'Free iced kopi after a completed route', perk: 'Bike rack and water refill' },
+  { sample: true, id: 'sg-helixjuice', name: 'Helix Juice Co.', type: 'cafe', pos: [1.2848, 103.8600], rating: 4.4, open: 8, close: 21, bike: true, capacity: 10, washroom: false, water: true, tier: 'route', offer: 'Free coconut water top-up', perk: 'Cold drinks halfway round the bay' },
+  { sample: true, id: 'sg-quaykopi', name: 'Old Quay Kopitiam', type: 'cafe', pos: [1.2872, 103.8502], rating: 4.5, open: 6, close: 18, bike: true, capacity: 30, washroom: true, water: true, tier: 'route', offer: 'Kaya toast set for S$4', perk: 'Shophouse seating by the river' },
+  { sample: true, id: 'sg-riverbrew', name: 'Riverside Brewworks', type: 'bar', pos: [1.2896, 103.8457], rating: 4.4, open: 12, close: 24, bike: true, capacity: 50, washroom: true, water: true, tier: 'destination', offer: 'Free tasting paddle for groups of 4+', perk: 'Group tables on the quay' },
+  { sample: true, id: 'sg-kimseng', name: 'Kim Seng Kitchen', type: 'restaurant', pos: [1.2929, 103.8364], rating: 4.5, open: 8, close: 22, bike: true, capacity: 40, washroom: true, water: true, tier: 'destination', offer: 'Runner’s brunch for S$15', perk: 'Big tables for groups' },
+  { sample: true, id: 'sg-seabreeze', name: 'Seabreeze Café', type: 'cafe', pos: [1.2989, 103.8875], rating: 4.4, open: 7, close: 20, bike: true, capacity: 18, washroom: true, water: true, tier: 'route', offer: '$1 off any drink', perk: 'Bike pump and water refill' },
+  { sample: true, id: 'sg-cove', name: 'Cove Pancake House', type: 'restaurant', pos: [1.3014, 103.9124], rating: 4.6, open: 8, close: 22, bike: true, capacity: 45, washroom: true, water: true, tier: 'destination', offer: 'Free pancake stack for groups of 4+', perk: 'Bike corral by the door' },
+  { sample: true, id: 'sg-jetty', name: 'Jetty Tap House', type: 'bar', pos: [1.3080, 103.9405], rating: 4.4, open: 12, close: 24, bike: true, capacity: 40, washroom: true, water: true, tier: 'destination', offer: 'Second pint on us for groups of 4+', perk: 'Secure bike parking' },
+  { sample: true, id: 'sg-lookout', name: 'Hilltop Lookout Café', type: 'cafe', pos: [1.2720, 103.8182], rating: 4.5, open: 8, close: 21, bike: false, capacity: 30, washroom: true, water: true, tier: 'destination', offer: 'Free coffee after a completed climb', perk: 'Harbour views from the top' },
+  { sample: true, id: 'sg-wavesbake', name: 'Waves Bakery', type: 'bakery', pos: [1.2766, 103.8160], rating: 4.4, open: 7, close: 18, bike: true, capacity: 10, washroom: false, water: true, tier: 'route', offer: '20% off any bun', perk: 'Water refill before the bridge' },
+  { sample: true, id: 'sg-ridgeline', name: 'Ridgeline Kitchen', type: 'restaurant', pos: [1.2836, 103.7913], rating: 4.3, open: 10, close: 21, bike: true, capacity: 35, washroom: true, water: true, tier: 'destination', offer: 'Free iced tea with any main', perk: 'Air-conditioned recovery' },
+  { sample: true, id: 'sg-oldline', name: 'Old Line Coffee', type: 'cafe', pos: [1.3587, 103.7682], rating: 4.6, open: 7, close: 19, bike: true, capacity: 20, washroom: true, water: true, tier: 'destination', offer: 'Free cold brew after a completed route', perk: 'Starts right at the trailhead' },
+  { sample: true, id: 'sg-station', name: 'Station Bakery', type: 'bakery', pos: [1.3340, 103.7816], rating: 4.5, open: 7, close: 17, bike: true, capacity: 12, washroom: true, water: true, tier: 'route', offer: 'Free kaya bun with any drink', perk: 'Water refill + bike pump' },
+];
+
+// Sample coaches (made up for the demo). Real coaches sign up with a coach account and get verified.
+const COACHES = [
+  { id: 'hiro', name: 'Coach Hiro T.', activity: 'run', bio: 'Form, cadence and running well in the heat.', specialties: ['Beginners', 'Form', 'Heat running'], certs: ['Singapore Athletics Level 1 Coach', 'CPR + AED'], years: 7, sample: true },
+  { id: 'kemi', name: 'Coach Kemi A.', activity: 'run', bio: 'Strength and hill work for runners chasing a PB.', specialties: ['Hills', '10K', 'Strength'], certs: ['World Athletics Coaching Certificate', 'CPR + AED'], years: 9, sample: true },
 ];
 
 const CLUBS = [
@@ -153,12 +154,15 @@ const CLUBS = [
 ];
 
 const EVENTS = [
-  { id: 'sg-e1', title: 'Sunday Marina Bay 4K', activity: 'run', trail: 'marinabay', distance: 4, start: day(((7 - new Date().getDay()) % 7) || 7, 7), pace: '5:30–6:15/km', level: 'All levels', club: 'sg-kopirun', end: 'sg-baylight', sponsored: true, spots: 40, going: 27, interests: ['social', 'city'] },
-  { id: 'sg-e2', title: 'East Coast Brunch Ride', activity: 'ride', trail: 'coastride', distance: 13, start: day(2, 8, 30), pace: '20–24 km/h', level: 'Intermediate', club: 'sg-bayriders', end: 'sg-cove', sponsored: true, spots: 25, going: 16, interests: ['food', 'beach'] },
+  { id: 'sg-e1', recurring: 'weekly', title: 'Sunday Marina Bay 4K', activity: 'run', trail: 'marinabay', distance: 4, start: day(((7 - new Date().getDay()) % 7) || 7, 7), pace: '5:30–6:15/km', level: 'All levels', club: 'sg-kopirun', end: 'sg-baylight', sponsored: true, spots: 40, going: 27, interests: ['social', 'city'] },
+  { id: 'sg-e2', recurring: 'monthly', title: 'East Coast Brunch Ride', activity: 'ride', trail: 'coastride', distance: 13, start: day(2, 8, 30), pace: '20–24 km/h', level: 'Intermediate', club: 'sg-bayriders', end: 'sg-cove', sponsored: true, price: 15, description: 'Entry includes brunch at the finish.', spots: 25, going: 16, interests: ['food', 'beach'] },
   { id: 'sg-e3', title: 'Southern Ridges Hill Session', activity: 'run', trail: 'southernridges', distance: 5, start: day(1, 18, 30), pace: '4:45–5:15/km', level: 'Advanced', club: 'sg-ridgerunners', end: 'sg-ridgeline', sponsored: true, spots: 15, going: 10, interests: ['hills', 'training'] },
-  { id: 'sg-e4', title: 'River Quays Easy Run', activity: 'run', trail: 'sgriver', distance: 3, start: day(3, 19), pace: '6:30–7:30/km', level: 'Beginner', club: 'sg-sunrise', end: 'sg-kimseng', sponsored: true, spots: 30, going: 12, interests: ['social', 'city'] },
-  { id: 'sg-e5', title: 'Rail Corridor Trail Run', activity: 'run', trail: 'railcorridor', distance: 6, start: day(5, 7), pace: '5:45–6:30/km', level: 'Intermediate', club: 'sg-kopirun', end: 'sg-corridorhawker', sponsored: false, spots: 24, going: 15, interests: ['nature', 'trail'] },
-  { id: 'sg-e6', title: 'East Coast Sunset Hawker Run', activity: 'run', trail: 'eastcoast', distance: 6, start: day(6, 18), pace: '6:00–6:45/km', level: 'All levels', club: 'sg-sunrise', end: 'sg-lagoon', sponsored: false, spots: 30, going: 18, interests: ['food', 'beach'] },
+  { id: 'sg-e4', recurring: 'weekly', title: 'River Quays Easy Run', activity: 'run', trail: 'sgriver', distance: 3, start: day(3, 19), pace: '6:30–7:30/km', level: 'Beginner', club: 'sg-sunrise', end: 'sg-kimseng', sponsored: true, spots: 30, going: 12, interests: ['social', 'city'] },
+  { id: 'sg-e5', recurring: 'monthly', title: 'Rail Corridor Trail Run', activity: 'run', trail: 'railcorridor', distance: 6, start: day(5, 7), pace: '5:45–6:30/km', level: 'Intermediate', club: 'sg-kopirun', end: 'ghimmoh', sponsored: false, spots: 24, going: 15, interests: ['nature', 'trail'] },
+  { id: 'sg-e6', recurring: 'weekly', title: 'East Coast Sunset Hawker Run', activity: 'run', trail: 'eastcoast', distance: 6, start: day(6, 18), pace: '6:00–6:45/km', level: 'All levels', club: 'sg-sunrise', end: 'eclagoon', sponsored: false, spots: 30, going: 18, interests: ['food', 'beach'] },
+  // Sample paid events: classes by (sample) verified coaches.
+  { id: 'c-s1', recurring: 'weekly', kind: 'instructional', title: 'Marina Bay Form & Cadence', activity: 'run', trail: 'marinabay', distance: 4, start: day(3, 7), pace: 'Any pace', level: 'Beginner', host: 'Coach Hiro T.', coachId: 'hiro', hostVerified: true, end: 'merlion', spots: 15, going: 9, price: 20, description: 'Running form, cadence and breathing, before the heat.' },
+  { id: 'c-s2', recurring: 'weekly', kind: 'instructional', title: 'Southern Ridges Hill Repeats', activity: 'run', trail: 'southernridges', distance: 5, start: day(5, 18, 30), pace: '4:45–5:30/km', level: 'Advanced', host: 'Coach Kemi A.', coachId: 'kemi', hostVerified: true, end: 'henderson', spots: 12, going: 6, price: 25, description: 'Structured hill repeats on the ridge, coached.' },
 ];
 
 // Sample members for pace matching
@@ -175,11 +179,12 @@ export default {
   zoom: 12,
   currency: 'S$',
   scenery: ['waterfront', 'park', 'beach', 'urban', 'hills', 'rainforest'],
-  destTypes: ['cafe', 'hawker', 'bakery', 'restaurant', 'brewery', 'market'],
+  destTypes: ['hawker', 'cafe', 'bakery', 'restaurant', 'bar', 'gallery', 'viewpoint', 'landmark'],
   join: {},
   trails: TRAILS,
-  businesses: BUSINESSES,
+  businesses: [...SINGAPORE_PLACES, ...SAMPLES],
   clubs: CLUBS,
+  coaches: COACHES,
   events: EVENTS,
   members: MEMBERS,
 };
