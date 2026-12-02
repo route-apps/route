@@ -23,7 +23,7 @@ function Fit({ city, route }) {
   return null;
 }
 
-const tierColor = (t) => (t === 'organic' ? '#2f6b4f' : '#d9831f');
+const tierColor = (t) => (t === 'organic' ? '#527a77' : '#202c3b');
 
 export default function RouteMap({ city, route, progress = null, surprise = false, revealKm = null, onPick }) {
   const visibleKm = surprise && revealKm != null ? revealKm : route?.distance;
@@ -51,9 +51,9 @@ export default function RouteMap({ city, route, progress = null, surprise = fals
 
       {route && (
         <>
-          <Polyline positions={route.path} pathOptions={{ color: '#14261f', weight: 9, opacity: 0.08 }} />
-          <Polyline positions={shown} pathOptions={{ color: '#ff5a1f', weight: 5, opacity: 0.95, lineCap: 'round' }} />
-          {done && <Polyline positions={done} pathOptions={{ color: '#14261f', weight: 5, opacity: 0.9 }} />}
+          <Polyline positions={route.path} pathOptions={{ color: '#202c3b', weight: 9, opacity: 0.08 }} />
+          <Polyline positions={shown} pathOptions={{ color: '#527a77', weight: 5, opacity: 0.95, lineCap: 'round' }} />
+          {done && <Polyline positions={done} pathOptions={{ color: '#202c3b', weight: 5, opacity: 0.9 }} />}
           <Marker position={route.path[0]} icon={START}><Tooltip>Start</Tooltip></Marker>
           {route.stops.map((st) => (
             <CircleMarker key={st.business.id} center={st.business.pos} radius={8}

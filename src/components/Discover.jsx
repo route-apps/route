@@ -43,7 +43,8 @@ export default function Discover({ city, route, setRoute, onStart }) {
     <div className="panel-body">
       <header className="intro">
         <p className="eyebrow">{city.name} pilot</p>
-        <h1>Discover your city through movement.</h1>
+        <h1>The city feels different this way.</h1>
+        <p className="serif">A little further. A little closer.</p>
         <p className="lede">Tell us how far and how you feel. We'll plan a route through the city's best stretches, ending somewhere worth arriving at.</p>
       </header>
 

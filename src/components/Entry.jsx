@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { CITY_LIST } from '../data.js';
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** A display name from an email address: "maya.chen@x.com" → "Maya Chen". */
+const nameFrom = (email) =>
+  email.split('@')[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') || 'Member';
+
+export function Mark({ size = 32 }) {
+  return (
+    <svg className="mark" viewBox="0 0 32 32" width={size} height={size} aria-hidden="true">
+      <rect width="32" height="32" rx="8" />
+      <path d="M8.5 23.5c9.5 0 5.5-15 15-15" />
+      <circle cx="8.5" cy="23.5" r="3" />
+      <circle cx="23.5" cy="8.5" r="3" />
+    </svg>
+  );
+}
+
+/**
+ * Entry page with two sign-in options. Prototype only: there is no server, so any valid
+ * email and a password of 6+ characters signs in on this device. The password is never stored.
+ */
+export default function Entry({ onSignIn }) {
+  const [role, setRole] = useState('user');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [venue, setVenue] = useState('');
+  const [error, setError] = useState('');
+
+  const pick = (r) => { setRole(r); setError(''); };
+
+  const submit = (e) => {
+    e.preventDefault();
+    const mail = email.trim().toLowerCase();
+    if (!EMAIL.test(mail)) return setError('Enter a valid email address.');
+    if (password.length < 6) return setError('Password must be at least 6 characters.');
+    if (role === 'business' && !venue) return setError('Choose the business you manage.');
+    if (role === 'business') {
+      const [city, businessId] = venue.split('/');
+      onSignIn({ role, email: mail, name: nameFrom(mail), city, businessId });
+    } else {
+      onSignIn({ role, email: mail, name: nameFrom(mail) });
+    }
+  };
+
+  const demo = () => {
+    if (role === 'business') {
+      const city = CITY_LIST[0];
+      onSignIn({ role, email: 'demo@business.route', name: 'Demo Partner', city: city.id, businessId: city.businesses[0].id });
+    } else {
+      onSignIn({ role, email: 'demo@route.app', name: 'Demo Runner' });
+    }
+  };
+
+  return (
+    <main className="entry">
+      <section className="entry-brand">
+        <div className="entry-logo"><Mark size={40} /><span>RŌUTE</span></div>
+        <div className="entry-copy">
+          <h1>The city feels different this way.</h1>
+          <p className="serif">A little further. A little closer.</p>
+          <p className="entry-goal">Running and cycling routes that end somewhere worth arriving. Piloting in Vancouver and Singapore.</p>
+        </div>
+        <svg className="entry-line" viewBox="0 0 400 120" aria-hidden="true">
+          <path d="M10 110c120 0 140-90 260-90 60 0 90 0 120-10" />
+          <circle cx="10" cy="110" r="6" />
+          <circle cx="390" cy="10" r="6" />
+        </svg>
+      </section>
+
+      <section className="entry-panel">
+        <form className="entry-card" onSubmit={submit} noValidate>
+          <h2>Sign in</h2>
+          <div className="seg entry-roles" role="tablist" aria-label="Account type">
+            <button type="button" role="tab" aria-selected={role === 'user'} className={role === 'user' ? 'on' : ''} onClick={() => pick('user')}>Runner or rider</button>
+            <button type="button" role="tab" aria-selected={role === 'business'} className={role === 'business' ? 'on' : ''} onClick={() => pick('business')}>Business</button>
+          </div>
+          <p className="muted small entry-for">
+            {role === 'user'
+              ? 'Plan routes, join group outings and track your progress.'
+              : 'See verified visits, offers redeemed and peak times for your venue.'}
+          </p>
+
+          <label className="field">
+            <span className="field-label">{role === 'business' ? 'Work email' : 'Email'}</span>
+            <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={role === 'business' ? 'you@yourcafe.com' : 'you@example.com'} />
+          </label>
+          <label className="field">
+            <span className="field-label">Password</span>
+            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
+          </label>
+          {role === 'business' && (
+            <label className="field">
+              <span className="field-label">Your business</span>
+              <select value={venue} onChange={(e) => setVenue(e.target.value)}>
+                <option value="">Choose your venue</option>
+                {CITY_LIST.map((c) => (
+                  <optgroup key={c.id} label={c.name}>
+                    {c.businesses.map((b) => <option key={b.id} value={`${c.id}/${b.id}`}>{b.name}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {error && <p className="warn" role="alert">{error}</p>}
+
+          <button type="submit" className="btn primary big">{role === 'business' ? 'Sign in to the dashboard' : 'Sign in'}</button>
+          <button type="button" className="btn ghost" onClick={demo}>{role === 'business' ? 'Try the demo business' : 'Try the demo account'}</button>
+          <p className="muted small entry-note">Prototype: there are no real accounts yet. Any email and a 6+ character password signs you in on this device.</p>
+        </form>
+      </section>
+    </main>
+  );
+}
