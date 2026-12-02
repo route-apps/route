@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useStored } from '../store.js';
 import { Badge } from './ui.jsx';
 import { SPONSOR_RULES } from '../planner.js';
@@ -37,8 +36,9 @@ const PLANS = [
 
 const n = (x) => x.toLocaleString();
 
-export default function Business({ city }) {
-  const [id, setId] = useState(city.businesses[0].id);
+export default function Business({ city, businessId }) {
+  // Signed-in partners only ever see their own venue.
+  const id = city.businesses.some((x) => x.id === businessId) ? businessId : city.businesses[0].id;
   const cur = city.currency;
   const [visits] = useStored('visits', {});
   const b = city.businesses.find((x) => x.id === id);
@@ -62,9 +62,7 @@ export default function Business({ city }) {
       </header>
 
       <div className="biz-pick">
-        <select value={id} onChange={(e) => setId(e.target.value)} aria-label="Business">
-          {city.businesses.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-        </select>
+        <h2 className="biz-name">{b.name}</h2>
         <Badge tier={b.tier} />
         <span className="muted small">Last 30 days · sample data{visits[id] ? ` + ${visits[id]} visit${visits[id] > 1 ? 's' : ''} from your test runs` : ''}</span>
       </div>

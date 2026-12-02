@@ -80,7 +80,7 @@ export default function ActiveRun({ route, progress, setProgress, onExit }) {
     const coverage = gps ? Math.min(1, visited.current.size / Math.max(1, Math.round(route.distance * 10))) : 1;
     const endDist = 0; // simulated arrivals end exactly at the destination
     const verified = coverage >= 0.8 && endDist < 0.05;
-    const code = `DTR-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const code = `RTE-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const entry = {
       id: code, at: new Date().toISOString(), activity: prefs.activity, trail: route.trail.name,
       dest: route.dest?.name ?? null, destId: route.dest?.id ?? null, distance: route.distance,
@@ -90,7 +90,7 @@ export default function ActiveRun({ route, progress, setProgress, onExit }) {
     if (route.dest) setVisits((v) => ({ ...v, [route.dest.id]: (v[route.dest.id] ?? 0) + 1 }));
     const offer = route.dest?.offer;
     if (verified && offer) {
-      QRCode.toDataURL(`${location.origin}/#/redeem/${code}`, { margin: 1, width: 220, color: { dark: '#14261f', light: '#ffffff' } })
+      QRCode.toDataURL(`${location.origin}/#/redeem/${code}`, { margin: 1, width: 220, color: { dark: '#202c3b', light: '#ffffff' } })
         .then((url) => setReward({ code, url, offer, coverage }))
         .catch(() => setReward({ code, url: null, offer, coverage }));
     } else {

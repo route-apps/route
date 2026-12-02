@@ -5,6 +5,7 @@ import ActiveRun from './components/ActiveRun.jsx';
 import Community from './components/Community.jsx';
 import Business from './components/Business.jsx';
 import You from './components/You.jsx';
+import Entry, { Mark } from './components/Entry.jsx';
 import { StopCard } from './components/ui.jsx';
 import { planRoute } from './planner.js';
 import { CITY_LIST, DEFAULT_CITY, getCity } from './data.js';
@@ -13,9 +14,15 @@ import { useStored } from './store.js';
 const TABS = [
   { id: 'discover', label: 'Discover', icon: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' },
   { id: 'social', label: 'Social', icon: 'M8 11a3 3 0 100-6 3 3 0 000 6zm8 0a3 3 0 100-6 3 3 0 000 6zM2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5' },
-  { id: 'business', label: 'Business', icon: 'M3 21V9l9-6 9 6v12M9 21v-6h6v6' },
+  { id: 'business', label: 'Dashboard', icon: 'M3 21V9l9-6 9 6v12M9 21v-6h6v6' },
   { id: 'you', label: 'You', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6' },
 ];
+
+// Which pages each kind of account may open. Anything else sends them to their first page.
+const ACCESS = {
+  user: ['discover', 'social', 'you'],
+  business: ['business'],
+};
 
 function readHash() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -24,13 +31,30 @@ function readHash() {
 }
 
 export default function App() {
-  const [{ tab, arg }, setLoc] = useState(readHash);
+  const [session, setSession] = useStored('session', null);
+  if (!session || !ACCESS[session.role]) {
+    return <Entry onSignIn={(s) => { setSession(s); location.hash = `/${ACCESS[s.role][0]}`; window.scrollTo(0, 0); }} />;
+  }
+  return <Signed session={session} onSignOut={() => { setSession(null); location.hash = ''; }} />;
+}
+
+function Signed({ session, onSignOut }) {
+  const allowed = ACCESS[session.role];
+  const [loc, setLoc] = useState(readHash);
+  const tab = loc.tab === 'redeem' || allowed.includes(loc.tab) ? loc.tab : allowed[0];
+  const { arg } = loc;
+  const isBiz = session.role === 'business';
   const [route, setRoute] = useState(null);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [picked, setPicked] = useState(null);
-  const [cityId, setCityId] = useStored('city', DEFAULT_CITY);
-  const city = getCity(cityId);
+  const [storedCity, setCityId] = useStored('city', DEFAULT_CITY);
+  // A business account always sees its own venue's city.
+  const city = getCity(isBiz ? session.city : storedCity);
+  const [menu, setMenu] = useState(false);
+
+  // Keep the address bar in step when someone opens a page their account can't use.
+  useEffect(() => { if (tab !== loc.tab) history.replaceState(null, '', `#/${tab}`); }, [tab, loc.tab]);
 
   const switchCity = (id) => { setCityId(id); setRoute(null); setRunning(false); setProgress(0); setPicked(null); };
 
@@ -67,27 +91,43 @@ export default function App() {
   }
 
   return (
-    <div className={`app tab-${tab}`}>
+    <div className={`app tab-${tab} role-${session.role}`}>
       <header className="top">
         <a className="logo" href="#/discover" onClick={() => { setRoute(null); setRunning(false); }}>
-          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" /><path d="M8 23c4-12 8 2 16-14" /></svg>
+          <Mark size={30} />
           RŌUTE
         </a>
         <nav className="tabs">
-          {TABS.map((t) => (
+          {TABS.filter((t) => allowed.includes(t.id)).map((t) => (
             <a key={t.id} href={`#/${t.id}`} className={tab === t.id ? 'on' : ''}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg>
               <span>{t.label}</span>
             </a>
           ))}
         </nav>
-        <label className="city-pick">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.3 7-12a7 7 0 10-14 0c0 5.7 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg>
-          <select value={city.id} onChange={(e) => switchCity(e.target.value)} aria-label="City">
-            {CITY_LIST.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </label>
-        <span className="tagline">Move. Meet. Discover.</span>
+        {isBiz ? (
+          <span className="venue-tag">{city.businesses.find((b) => b.id === session.businessId)?.name} · {city.name}</span>
+        ) : (
+          <label className="city-pick">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.3 7-12a7 7 0 10-14 0c0 5.7 7 12 7 12z" /><circle cx="12" cy="10" r="2.5" /></svg>
+            <select value={city.id} onChange={(e) => switchCity(e.target.value)} aria-label="City">
+              {CITY_LIST.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+        )}
+        <div className="account">
+          <button type="button" className="avatar-btn" aria-haspopup="true" aria-expanded={menu} onClick={() => setMenu(!menu)} title={session.email}>
+            {session.name[0]}
+          </button>
+          {menu && (
+            <div className="account-menu" role="menu">
+              <b>{session.name}</b>
+              <span className="muted small">{session.email}</span>
+              <span className="badge b-organic">{isBiz ? 'Business account' : 'Runner or rider'}</span>
+              <button type="button" className="btn small" role="menuitem" onClick={() => { setMenu(false); onSignOut(); }}>Log out</button>
+            </div>
+          )}
+        </div>
       </header>
 
       {tab === 'discover' && (
@@ -114,18 +154,19 @@ export default function App() {
         </main>
       )}
       {tab === 'social' && <Community city={city} onPlanEvent={planEvent} />}
-      {tab === 'business' && <Business key={city.id} city={city} />}
+      {tab === 'business' && <Business key={city.id} city={city} businessId={session.businessId} />}
       {tab === 'you' && <You />}
       {tab === 'redeem' && (
         <main className="page redeem">
           <p className="eyebrow">Partner check</p>
           <h1>Reward code {arg}</h1>
           <p className="lede">In the full product, staff scan this to confirm the visit and redeem the offer. This prototype doesn't check codes.</p>
-          <button className="btn primary" onClick={() => go('discover')}>Plan a route</button>
+          <button className="btn primary" onClick={() => go(allowed[0])}>{isBiz ? 'Back to the dashboard' : 'Plan a route'}</button>
         </main>
       )}
 
       <footer className="foot">Prototype · {city.name} pilot · sample businesses and data</footer>
+      {menu && <button type="button" className="scrim" aria-label="Close menu" onClick={() => setMenu(false)} />}
     </div>
   );
 }
