@@ -22,7 +22,7 @@ export const useSettings = () => {
 /** Items shown in the account menu for each kind of account. */
 export const MENU = {
   user: [
-    { id: 'account', label: 'Account info' },
+    { id: 'account', label: 'Your profile' },
     { id: 'settings', label: 'Settings' },
     { id: 'connections', label: 'Connected apps' },
     { id: 'help', label: 'Help & support' },
@@ -32,7 +32,7 @@ export const MENU = {
     { id: 'coaching', label: 'Coaching dashboard' },
     { id: 'coachprofile', label: 'Public coach profile' },
     { sep: true },
-    { id: 'account', label: 'Account info' },
+    { id: 'account', label: 'Your profile' },
     { id: 'settings', label: 'Settings' },
     { id: 'connections', label: 'Connected apps' },
     { id: 'help', label: 'Help & support' },
@@ -80,29 +80,140 @@ const Toggle = ({ on, onChange, label }) => (
   <button type="button" role="switch" aria-checked={on} aria-label={label} className={`switch ${on ? 'on' : ''}`} onClick={() => onChange(!on)}><i /></button>
 );
 
+const GENDERS = ['Woman', 'Man', 'Non-binary', 'Prefer to self-describe', 'Prefer not to say'];
+export const MIN_AGE = 13;
+
+/** Crop an image to a centred square and shrink it to 256 px, so it's small enough to keep on the device. */
+async function squarePhoto(file) {
+  if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
+  if (file.size > 15 * 1024 * 1024) throw new Error('That image is over 15 MB.');
+  const bmp = await createImageBitmap(file);
+  const side = Math.min(bmp.width, bmp.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+/** The person's photo, or their initial when there's no photo. */
+export function Avatar({ session, size = 36, className = '' }) {
+  return session.photo
+    ? <img className={`avatar-img ${className}`} src={session.photo} alt="" width={size} height={size} style={{ width: size, height: size }} />
+    : <span className={`avatar-initial ${className}`} style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">{(session.name || '?')[0]}</span>;
+}
+
+export const genderText = (p) => (p.gender === 'Prefer to self-describe' ? p.genderSelf : p.gender === 'Prefer not to say' ? '' : p.gender) || '';
+
 export function AccountPage({ session, onUpdate, venue }) {
-  const [name, setName] = useState(session.name);
+  const [d, setD] = useState({
+    name: session.name, bio: session.bio ?? '', age: session.age ?? '', gender: session.gender ?? '', genderSelf: session.genderSelf ?? '',
+    showAge: session.showAge ?? false, showGender: session.showGender ?? false, photo: session.photo ?? null,
+  });
   const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState('');
+  const set = (patch) => { setD({ ...d, ...patch }); setSaved(false); };
   const since = new Date(session.since ?? Date.now()).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  const biz = session.role === 'business';
+  const roleLabel = biz ? 'Business' : session.role === 'coach' ? 'Coach' : 'Runner or rider';
+
+  const pickPhoto = async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    try { set({ photo: await squarePhoto(f) }); setErr(''); } catch (x) { setErr(x.message || 'Couldn\'t read that image.'); }
+  };
+
+  const save = (e) => {
+    e.preventDefault();
+    if (!d.name.trim()) return setErr('Add a display name.');
+    const age = d.age === '' ? null : Number(d.age);
+    if (age != null && !(Number.isInteger(age) && age >= MIN_AGE && age <= 110)) return setErr(`Age must be a whole number from ${MIN_AGE} to 110.`);
+    if (d.gender === 'Prefer to self-describe' && !d.genderSelf.trim()) return setErr('Describe your gender, or pick another option.');
+    setErr('');
+    onUpdate({ ...d, name: d.name.trim(), bio: d.bio.trim().slice(0, 160), age, genderSelf: d.genderSelf.trim().slice(0, 30) });
+    setSaved(true);
+  };
+
+  const preview = { ...session, ...d, age: d.age === '' ? null : Number(d.age) };
+  const facts = [preview.showAge && preview.age ? `${preview.age}` : null, preview.showGender ? genderText(preview) : null].filter(Boolean);
+
   return (
-    <Shell eyebrow="Account" title="Account info">
-      <section className="card">
-        <form className="set-form" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { onUpdate({ name: name.trim() }); setSaved(true); } }}>
-          <label className="field"><span className="field-label">Display name</span>
-            <input type="text" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} maxLength={60} />
-          </label>
-          <label className="field"><span className="field-label">Email</span>
-            <input type="email" value={session.email} readOnly aria-readonly="true" />
-          </label>
+    <Shell eyebrow="Account" title={biz ? 'Account info' : 'Your profile'}>
+      <form className="set-form" onSubmit={save} noValidate>
+        <section className="card">
+          <div className="photo-row">
+            <Avatar session={preview} size={88} className="big" />
+            <div className="photo-actions">
+              <label className="btn small">
+                {d.photo ? 'Change photo' : 'Add a photo'}
+                <input type="file" accept="image/*" onChange={pickPhoto} hidden />
+              </label>
+              {d.photo && <button type="button" className="btn small ghost" onClick={() => set({ photo: null })}>Remove</button>}
+              <p className="muted small">Square crop, kept on this device. Use a photo of you, not of someone else.</p>
+            </div>
+          </div>
+          <div className="grid2">
+            <label className="field"><span className="field-label">Display name</span>
+              <input type="text" value={d.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} />
+            </label>
+            <label className="field"><span className="field-label">Email</span>
+              <input type="email" value={session.email} readOnly aria-readonly="true" />
+            </label>
+          </div>
+          {!biz && (
+            <label className="field"><span className="field-label">About you <span className="muted">· {160 - d.bio.length} left</span></span>
+              <textarea rows="2" value={d.bio} onChange={(e) => set({ bio: e.target.value.slice(0, 160) })} placeholder="e.g. Sunrise runner, slow 10Ks, always up for a coffee finish" />
+            </label>
+          )}
+        </section>
+
+        {!biz && (
+          <section className="card">
+            <h3>Age and gender</h3>
+            <p className="muted small">Optional. Helps match you with groups you'll feel comfortable in. You choose whether others see them.</p>
+            <div className="grid2">
+              <label className="field"><span className="field-label">Age</span>
+                <input type="number" inputMode="numeric" min={MIN_AGE} max="110" value={d.age} onChange={(e) => set({ age: e.target.value })} placeholder="—" />
+              </label>
+              <label className="field"><span className="field-label">Gender</span>
+                <select value={d.gender} onChange={(e) => set({ gender: e.target.value })}>
+                  <option value="">Choose…</option>
+                  {GENDERS.map((g) => <option key={g}>{g}</option>)}
+                </select>
+              </label>
+              {d.gender === 'Prefer to self-describe' && (
+                <label className="field"><span className="field-label">Your gender</span>
+                  <input type="text" value={d.genderSelf} onChange={(e) => set({ genderSelf: e.target.value })} maxLength={30} />
+                </label>
+              )}
+            </div>
+            <label className="toggle"><input type="checkbox" checked={d.showAge} onChange={(e) => set({ showAge: e.target.checked })} /> Show my age on my profile</label>
+            <label className="toggle"><input type="checkbox" checked={d.showGender} onChange={(e) => set({ showGender: e.target.checked })} /> Show my gender on my profile</label>
+            <p className="muted small">RŌUTE is for people aged {MIN_AGE} and over.</p>
+          </section>
+        )}
+
+        {!biz && (
+          <section className="card profile-preview" aria-label="How others see you">
+            <p className="eyebrow">How others see you</p>
+            <div className="person">
+              <Avatar session={preview} size={48} />
+              <div className="person-body"><b>{preview.name || 'Your name'}</b><span className="muted small">{[roleLabel, ...facts].join(' · ')}</span>{preview.bio && <span className="small">{preview.bio}</span>}</div>
+            </div>
+          </section>
+        )}
+
+        <section className="card">
           <div className="set-meta">
-            <span><span className="muted">Account type</span> {session.role === 'business' ? 'Business' : 'Runner or rider'}</span>
+            <span><span className="muted">Account type</span> {roleLabel}</span>
             {venue && <span><span className="muted">Venue</span> {venue.name}</span>}
             <span><span className="muted">Member since</span> {since}</span>
           </div>
-          <div className="actions"><button className="btn primary" type="submit">Save changes</button>{saved && <span className="muted small">Saved</span>}</div>
-        </form>
-      </section>
-      <p className="muted small">Changing your email or password needs real accounts, which arrive with the backend. In this prototype your account lives on this device only.</p>
+        </section>
+        {err && <p className="warn">{err}</p>}
+        <div className="actions"><button className="btn primary" type="submit">Save profile</button>{saved && <span className="muted small">Saved</span>}</div>
+      </form>
+      <p className="muted small">Changing your email or password needs real accounts, which arrive with the backend. In this prototype your profile lives on this device only.</p>
     </Shell>
   );
 }

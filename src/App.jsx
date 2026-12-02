@@ -6,7 +6,7 @@ import Community from './components/Community.jsx';
 import Business from './components/Business.jsx';
 import You from './components/You.jsx';
 import Entry, { Mark } from './components/Entry.jsx';
-import { MENU, PROFILE_PAGES, AccountPage, SettingsPage, HelpPage, PrivacyPage } from './components/Profile.jsx';
+import { MENU, PROFILE_PAGES, AccountPage, SettingsPage, HelpPage, PrivacyPage, Avatar } from './components/Profile.jsx';
 import { BizInfoPage, SubscriptionPage, BillingPage, EventRequestsPage, PromotionsPage } from './components/BizPages.jsx';
 import Connections from './components/Connections.jsx';
 import { StopCard } from './components/ui.jsx';
@@ -138,12 +138,12 @@ function Signed({ session, onUpdate, onSignOut }) {
           </label>
         )}
         <div className="account">
-          <button type="button" className="avatar-btn" aria-haspopup="true" aria-expanded={menu} onClick={() => morph(() => setMenu(!menu), 'menu')} title={session.email}>
-            {session.name[0]}
+          <button type="button" className="avatar-btn" aria-haspopup="true" aria-expanded={menu} onClick={() => morph(() => setMenu(!menu), 'menu')} title={session.email} aria-label="Account menu">
+            <Avatar session={session} size={36} />
           </button>
           {menu && (
             <div className="account-menu" role="menu">
-              <b>{session.name}</b>
+              <div className="menu-who"><Avatar session={session} size={44} /><b>{session.name}</b></div>
               <span className="muted small">{session.email}</span>
               <span className="badge b-organic">{isBiz ? 'Business account' : session.role === 'coach' ? 'Coach account' : 'Runner or rider'}</span>
               <nav className="menu-links">
