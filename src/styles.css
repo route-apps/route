@@ -627,3 +627,22 @@ html[data-vt='panel']::view-transition-new(root) { animation: 340ms var(--ease-o
 .menu-who { display: flex; gap: 10px; align-items: center; }
 .profile-preview .person { border-top: 0; }
 img.coach-avatar { object-fit: cover; }
+
+/* Route conditions and route ratings */
+.pin-alert { background: var(--danger); }
+.pin-alert.soft { background: #c99a2e; }
+.feed-item.warn { background: var(--danger-bg); border-color: transparent; color: var(--ink); margin-top: 0; padding: 10px 12px; }
+.report-form { flex-direction: column; align-items: stretch; margin-top: 8px; }
+.report-form p { margin: 0; }
+.report-form input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: inherit; }
+.report-form .chip { text-transform: none; }
+.conditions { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
+.conditions li { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; border-left: 3px solid #c99a2e; padding: 4px 0 4px 10px; }
+.conditions li.blocking { border-left-color: var(--danger); }
+.conditions p { margin: 2px 0 0; }
+.rate { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
+.rate h3, .rate p { margin: 0; }
+.rate .chip { text-transform: none; }
+.reward.demo { border-color: var(--line); opacity: 0.9; }
+.demo-note { margin: -4px 0 16px; }
+.badge.b-demo { background: var(--line); color: var(--ink-2); }

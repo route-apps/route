@@ -74,6 +74,7 @@ export default function You() {
               <span>{fmtKm(h.distance)}</span>
               <span>{fmtDuration(h.minutes)}</span>
               {h.verified && h.dest && <span className="badge b-organic">Verified</span>}
+              {h.demo && <span className="badge b-demo">Demo</span>}
             </div>
           </div>
         ))}
