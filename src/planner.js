@@ -2,6 +2,9 @@ import { getCity } from './data.js';
 import { densify, cumulative, nearestOnPath, slicePath, pointAt, hav } from './geo.js';
 import { segmentProfile } from './elevation.js';
 import SNAPPED from './snapped.json' with { type: 'json' };
+import { read } from './store.js';
+import { activeReports, blocksPath, placeOnPath } from './conditions.js';
+import { tastePenalty } from './routeRatings.js';
 
 // Real path geometry (snapped with scripts/snap-trails.mjs); falls back to the hand-drawn waypoints.
 function geometry(t, join) {
@@ -89,11 +92,8 @@ export function speedFor(activity, difficulty) {
 }
 
 /**
- * Pick the best route. Ranking uses only fit (distance, scenery, difficulty, detour).
- * Sponsorship never improves a route's score; it only matters for labelling.
- */
-/**
- * Pick the best route. Ranking uses only fit (distance, scenery, difficulty, steepness, detour).
+ * Pick the best route. Ranking uses fit (distance, scenery, difficulty, steepness, detour), your own
+ * route ratings, and community reports of construction or closures on the way.
  * Sponsorship never improves a route's score; it only matters for labelling.
  * `origin` ([lat, lng]) lets a route start where you are, or within a set distance of you.
  */
@@ -105,6 +105,8 @@ export function planRoute(prefs, seed = 0, origin = null) {
   const maxGrade = STEEPNESS[prefs.steepness ?? 'any'] ?? Infinity;
   const radius = origin ? startRadius(prefs) : Infinity;
   const candidates = [];
+  const ratings = read('routeRatings', {});
+  const blockingByTrail = new Map();
 
   for (const tr of tracksFor(city)) {
     if (prefs.trailId && tr.trail.id !== prefs.trailId) continue;
@@ -119,6 +121,10 @@ export function planRoute(prefs, seed = 0, origin = null) {
       toStart = near.d;
     }
     const sceneryHits = scenery.filter((x) => tr.trail.scenery.includes(x)).length;
+    if (!blockingByTrail.has(tr.trail.id)) blockingByTrail.set(tr.trail.id, activeReports(tr.trail.id).filter(blocksPath));
+    const blocking = blockingByTrail.get(tr.trail.id);
+    // Construction or a closure on this stretch: strongly avoid, but still offer it if nothing else fits.
+    const blockedOn = (s1) => blocking.filter((r) => !r.pos || placeOnPath(r, tr.pts, tr.cum, s0, s1) != null).length;
 
     // Score a candidate stretch [s0, s1] on difficulty and steepness, using real heights when we have them.
     const terrain = (s1) => {
@@ -134,7 +140,8 @@ export function planRoute(prefs, seed = 0, origin = null) {
       const s1 = Math.min(s0 + distance, total);
       const err = Math.abs(s1 - s0 - distance) / distance;
       const t = terrain(s1);
-      candidates.push({ tr, s0, s: s1, dest: null, offKm: 0, toStart, score: t.pen + err * 6 + (toStart ?? 0) * 0.3 });
+      const taste = tastePenalty(tr.trail.id, null, ratings);
+      candidates.push({ tr, s0, s: s1, dest: null, offKm: 0, toStart, taste, score: t.pen + err * 6 + (toStart ?? 0) * 0.3 + taste + blockedOn(s1) * 4 });
       continue;
     }
 
@@ -151,7 +158,8 @@ export function planRoute(prefs, seed = 0, origin = null) {
       const err = Math.abs(len - distance) / distance;
       const t = terrain(near.s);
       const ratingBonus = b.rating ? (b.rating - 4) * 0.4 : 0;
-      candidates.push({ tr, s0, s: near.s, dest: b, offKm: near.d, elig, toStart, score: t.pen + err * 6 + near.d * 2 - ratingBonus + (toStart ?? 0) * 0.3 });
+      const taste = tastePenalty(tr.trail.id, b.id, ratings);
+      candidates.push({ tr, s0, s: near.s, dest: b, offKm: near.d, elig, toStart, taste, score: t.pen + err * 6 + near.d * 2 - ratingBonus + (toStart ?? 0) * 0.3 + taste + blockedOn(near.s) * 4 });
     }
   }
 
@@ -221,6 +229,7 @@ function buildRoute(c, prefs, pace, considered, city, origin) {
     clues,
     group,
     considered,
+    tasteBoosted: (c.taste ?? 0) < 0,
     prefs,
     endPoint: path[path.length - 1],
     crowFlyKm: hav(path[0], path[path.length - 1]),

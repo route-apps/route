@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useReports, reportsOnRoute, blocksPath } from '../conditions.js';
+import { ReportForm, ConditionsList, TasteNote } from './RouteFeedback.jsx';
 import { planRoute, STEEPNESS } from '../planner.js';
 import { locate, useLocation } from '../location.js';
 import { hav } from '../geo.js';
@@ -163,17 +165,11 @@ function Field({ label, children }) {
 function RouteDetails({ route, onBack, onShuffle, onStart }) {
   const { prefs } = route;
   const surprise = prefs.mode === 'surprise';
-  const [reports, setReports] = useStored(`reports:${route.trail.id}`, []);
+  const { active, add, clear } = useReports(route.trail.id);
+  const reports = useMemo(() => reportsOnRoute(route), [route.id, active.length]);
+  const blocking = reports.filter(blocksPath);
   const [reporting, setReporting] = useState(false);
-  const [note, setNote] = useState('');
-
-  const submitReport = (e) => {
-    e.preventDefault();
-    if (!note.trim()) return;
-    setReports((r) => [{ note: note.trim(), at: new Date().toISOString() }, ...r].slice(0, 10));
-    setNote('');
-    setReporting(false);
-  };
+  const [ratings] = useStored('routeRatings', {});
 
   return (
     <div className="panel-body">
@@ -243,29 +239,28 @@ function RouteDetails({ route, onBack, onShuffle, onStart }) {
       <section className="card note">
         <h3>Why this route</h3>
         <p className="muted">
-          Picked from {route.considered} options on distance, scenery, difficulty and steepness. Sponsored places never move a route up the list.
+          Picked from {route.considered} options on distance, scenery, difficulty and steepness{route.tasteBoosted ? ', and routes you rated highly' : ''}.
+          Routes with reported construction or closures move down. Sponsored places never move a route up the list.
           They only appear when they pass the same checks as everyone else.
         </p>
+        {!surprise && <TasteNote route={route} all={ratings} />}
       </section>
 
       <section className="card">
-        <h3>Safety</h3>
+        <h3>Route conditions</h3>
         <ul className="safety">
           <li><b>Surface</b>{route.trail.surface}</li>
           <li><b>Lighting</b>{route.trail.lit}</li>
-          <li><b>Reports</b>{reports.length ? `${reports.length} recent community report${reports.length > 1 ? 's' : ''}` : 'No recent issues reported'}</li>
+          <li><b>Reports</b>{reports.length ? `${reports.length} active community report${reports.length > 1 ? 's' : ''}` : 'No current issues reported'}</li>
         </ul>
-        {reports.slice(0, 3).map((r) => (
-          <p key={r.at} className="report">&ldquo;{r.note}&rdquo; <span>{new Date(r.at).toLocaleDateString()}</span></p>
-        ))}
+        {blocking.length > 0 && <p className="warn">Construction or a closure was reported on this route. We picked it because nothing else fit as well; expect a detour.</p>}
+        <ConditionsList reports={reports} onClear={clear} />
         {reporting ? (
-          <form onSubmit={submitReport} className="report-form">
-            <input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Path flooded near the pool" maxLength={140} />
-            <button className="btn small" type="submit">Send</button>
-          </form>
+          <ReportForm where="on this route" onSubmit={(r) => { add(r); setReporting(false); }} onCancel={() => setReporting(false)} />
         ) : (
-          <button className="btn ghost small" onClick={() => setReporting(true)}>Report an issue on this route</button>
+          <button className="btn ghost small" onClick={() => setReporting(true)}>Report a problem on this route</button>
         )}
+        <p className="muted small">Reports expire on their own (construction after 2 weeks, flooding after 3 days). During a run you can report the exact spot.</p>
       </section>
     </div>
   );

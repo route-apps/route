@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useReports, reportsOnRoute, conditionLabel, blocksPath } from '../conditions.js';
 import { MapContainer, TileLayer, Polyline, CircleMarker, Marker, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { slicePath, pointAt } from '../geo.js';
@@ -8,6 +9,8 @@ const pin = (cls, label) =>
 
 const START = pin('pin-start', 'S');
 const FINISH = pin('pin-finish', '★');
+const ALERT = pin('pin-alert', '!');
+const ALERT_SOFT = pin('pin-alert soft', '!');
 const ME = L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [20, 20], iconAnchor: [10, 10] });
 
 function Fit({ city, route }) {
@@ -38,6 +41,8 @@ export default function RouteMap({ city, route, progress = null, surprise = fals
   const me = route && progress != null ? pointAt(route.path, route.cum, progress) : null;
   const finished = progress != null && route && progress >= route.distance - 0.01;
   const hideDest = surprise && !finished;
+  const { active } = useReports(route?.trail.id ?? 'none');
+  const spots = useMemo(() => (route ? reportsOnRoute(route).filter((r) => r.km != null && r.km <= visibleKm) : []), [route?.id, active.length, visibleKm]);
 
   return (
     <MapContainer center={city.center} zoom={city.zoom} className="map" zoomControl={false} attributionControl>
@@ -68,6 +73,11 @@ export default function RouteMap({ city, route, progress = null, surprise = fals
                 {st.business.name} · {st.business.tier === 'organic' ? 'Organic pick' : 'Sponsored stop'}
               </Tooltip>
             </CircleMarker>
+          ))}
+          {spots.map((r) => (
+            <Marker key={r.id} position={r.pos} icon={blocksPath(r) ? ALERT : ALERT_SOFT}>
+              <Tooltip direction="top" offset={[0, -10]}>{conditionLabel(r.type)}{r.note ? `: ${r.note}` : ''} · reported {new Date(r.at).toLocaleDateString()}</Tooltip>
+            </Marker>
           ))}
           {hideDest ? null : (
             <Marker position={route.endPoint} icon={FINISH}>
