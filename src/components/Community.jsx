@@ -10,7 +10,7 @@ import { morph } from '../motion.js';
 const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const money = (cur, n) => `${cur}${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
-export default function Community({ city, onPlanEvent, session }) {
+export default function Community({ city, onPlanEvent, onPlanRec, session }) {
   const [section, setSection] = useState('events');
   const [threadWith, setThreadWith] = useState(null);
   const openThread = (name) => morph(() => { setThreadWith(name); setSection('messages'); }, 'panel');
@@ -27,7 +27,7 @@ export default function Community({ city, onPlanEvent, session }) {
       </div>
       {section === 'events' && <Events city={city} onPlanEvent={onPlanEvent} session={session} />}
       {section === 'friends' && <Friends city={city} onMessage={openThread} />}
-      {section === 'messages' && <Messages withName={threadWith} setWith={setThreadWith} me={session?.name} />}
+      {section === 'messages' && <Messages withName={threadWith} setWith={setThreadWith} me={session?.name} onPlanRec={onPlanRec} />}
       {section === 'clubs' && <Clubs city={city} />}
     </div>
   );
@@ -279,7 +279,7 @@ function Friends({ city, onMessage }) {
 }
 
 // ---------------- Messages
-function Messages({ withName, setWith, me }) {
+function Messages({ withName, setWith, me, onPlanRec }) {
   const [friends] = useStored('friends', []);
   const [threads, setThreads] = useStored('messages', {});
   const [text, setText] = useState('');
@@ -318,6 +318,7 @@ function Messages({ withName, setWith, me }) {
               {msgs.map((m, i) => (
                 <div key={i} className={`bubble ${m.from === 'me' ? 'me' : ''}`}>
                   <p>{m.text}</p>
+                  {m.rec && onPlanRec && <button type="button" className="btn small" onClick={() => onPlanRec(m.rec)}>Open route</button>}
                   <span>{m.from === 'me' ? me ?? 'You' : active} · {new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
                 </div>
               ))}

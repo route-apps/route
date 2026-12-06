@@ -35,7 +35,9 @@ export function Badge({ tier, sample }) {
   );
 }
 
-export function StopCard({ business: b, role, at, elig }) {
+const PRICE_TITLE = { $: 'Under $20 per person', $$: '$20–39 per person', $$$: '$40–74 per person', $$$$: '$75+ per person' };
+
+export function StopCard({ business: b, role, at, elig, isNew }) {
   const [open, setOpen] = useState(false);
   const amenities = [b.water && 'Water refill', b.washroom && 'Washroom', b.bike && 'Bike parking'].filter(Boolean);
   const type = TYPE_LABELS[b.type] ?? b.type;
@@ -45,14 +47,15 @@ export function StopCard({ business: b, role, at, elig }) {
         <div>
           <b>{b.name}</b>
           <p className="muted small">
-            {role === 'stop' ? `At ${fmtKm(at)}` : role === 'destination' ? 'Finish' : 'Nearby'} · {type}{b.rating ? <> · {b.rating}&#9733;</> : null} · {hoursText(b)}
+            {role === 'stop' ? `At ${fmtKm(at)}` : role === 'destination' ? 'Finish' : 'Nearby'} · {type}{b.price ? <> · <span title={PRICE_TITLE[b.price]}>{b.price}</span></> : null}{b.rating ? <> · {b.rating}&#9733;</> : null} · {hoursText(b)}
           </p>
         </div>
-        <Badge tier={b.tier} sample={b.sample} />
+        <span className="badges">{isNew && <span className="badge b-new">New to you</span>}{b.trending && <span className="badge b-trend" title="Social-media favourite, newer opening or photogenic stop">★ Trending</span>}<Badge tier={b.tier} sample={b.sample} /></span>
       </div>
       {b.offer && <p className="offer">{b.offer}</p>}
       <p className="small">{b.real ? b.about : b.perk}{amenities.length ? ` · ${amenities.join(' · ')}` : ''}</p>
-      {b.source && <p className="source small"><a href={b.source} target="_blank" rel="noreferrer">Source</a> · map data © OpenStreetMap</p>}
+      {b.hours && b.hoursNote && <p className="muted small">{b.hoursNote}</p>}
+      {b.source && <p className="source small">{b.via ? `${b.via} · ` : ''}<a href={b.source} target="_blank" rel="noreferrer">{b.via ? 'Map' : 'Source'}</a> · map data © OpenStreetMap</p>}
       {elig && (
         <>
           <button className="linkish" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Why is this here?'}</button>

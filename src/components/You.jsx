@@ -2,8 +2,9 @@ import { useStored } from '../store.js';
 import { fmtKm, fmtDuration, fmtPace } from '../geo.js';
 import { summarise } from '../integrations/strava.js';
 import { Trackers, useFeed } from './Connections.jsx';
+import { progressFor, useRatings, useConditions, useRecs } from '../community.js';
 
-export default function You() {
+export default function You({ city }) {
   const [history, setHistory] = useStored('history', []);
   const [goal, setGoal] = useStored('goal', 20);
   const { feed } = useFeed();
@@ -24,6 +25,10 @@ export default function You() {
   const pct = Math.min(100, (thisWeek / goal) * 100);
 
   const places = new Set(history.map((h) => h.destId).filter(Boolean)).size;
+  const [ratings] = useRatings();
+  const [conditions] = useConditions();
+  const [recs] = useRecs();
+  const game = progressFor({ history, ratings, conditions, recs, city });
 
   return (
     <div className="page">
@@ -50,6 +55,33 @@ export default function You() {
             <b className="big-num">{thisWeek.toFixed(1)} km</b>
             <p className="muted small">of {goal} km · {Math.round(pct)}%</p>
           </div>
+        </div>
+      </section>
+
+      <section className="card challenges">
+        <div className="goal-top">
+          <h3>Challenges</h3>
+          <span className="pts"><b>{game.points}</b> pts{game.streak ? ` · ${game.streak}-week discovery streak` : ''}</span>
+        </div>
+        <p className="muted small">Points for trying new trails (+25) and places (+15), rating routes (+5), reporting conditions (+10) and recommending routes (+20).</p>
+        <h4>This week</h4>
+        <ul className="ch-list">
+          {game.weekly.map((c) => (
+            <li key={c.id} className={c.done ? 'done' : ''}>
+              <span className="ch-check" aria-hidden="true">{c.done ? '✓' : ''}</span>
+              <span className="ch-body"><b>{c.title}</b><span className="muted small">{Math.min(c.have, c.need)} of {c.need} · +{c.pts} pts{c.suggest && !c.done ? ` · try ${c.suggest.name}` : ''}</span></span>
+            </li>
+          ))}
+        </ul>
+        <h4>Badges</h4>
+        <div className="badge-grid">
+          {game.badges.map((b) => (
+            <div key={b.id} className={`badge-tile ${b.done ? 'done' : ''}`} title={b.hint}>
+              <b>{b.title}</b>
+              <span className="muted small">{b.hint}</span>
+              <span className="meter" aria-label={`${Math.min(b.have, b.need)} of ${b.need}`}><i style={{ width: `${Math.min(100, (b.have / b.need) * 100)}%` }} /></span>
+            </div>
+          ))}
         </div>
       </section>
 
