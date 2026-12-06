@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { CITY_LIST } from '../data.js';
 import { morph } from '../motion.js';
 import SignUp from './SignUp.jsx';
+import BizApply, { ApplicationStatus } from './BizApply.jsx';
+import { appForEmail } from '../applications.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -31,7 +33,9 @@ export default function Entry({ onSignIn }) {
   const [password, setPassword] = useState('');
   const [venue, setVenue] = useState('');
   const [error, setError] = useState('');
-  const [mode, setMode] = useState('signin');
+  const [mode, setMode] = useState('signin'); // signin | signup | apply | status | staff
+  const [app, setApp] = useState(null);
+  const go = (m) => morph(() => { setMode(m); setError(''); }, 'panel');
 
   const pick = (r) => r !== role && morph(() => { setRole(r); setError(''); }, 'seg');
 
@@ -40,7 +44,13 @@ export default function Entry({ onSignIn }) {
     const mail = email.trim().toLowerCase();
     if (!EMAIL.test(mail)) return setError('Enter a valid email address.');
     if (password.length < 6) return setError('Password must be at least 6 characters.');
-    if (role === 'business' && !venue) return setError('Choose the business you manage.');
+    if (role === 'business') {
+      // A venue that applied: approved ones sign in, others see where their application is.
+      const a = appForEmail(mail);
+      if (a?.status === 'approved') return onSignIn({ role, email: mail, name: a.contact.name, city: a.city, businessId: a.venueId });
+      if (a) { setApp(a); return go('status'); }
+    }
+    if (role === 'business' && !venue) return setError('Choose a sample venue, or list your business to apply.');
     if (role === 'business') {
       const [city, businessId] = venue.split('/');
       onSignIn({ role, email: mail, name: nameFrom(mail), city, businessId });
@@ -79,7 +89,18 @@ export default function Entry({ onSignIn }) {
       </section>
 
       <section className="entry-panel">
-        {mode === 'signup' ? <SignUp onCreate={onSignIn} onBack={() => morph(() => setMode('signin'), 'panel')} /> : (
+        {mode === 'signup' ? <SignUp onCreate={onSignIn} onBack={() => go('signin')} />
+          : mode === 'apply' ? <BizApply key={app?.id ?? 'new'} existing={app} onBack={() => { setApp(null); go('signin'); }} />
+          : mode === 'status' && app ? <ApplicationStatus app={app} onBack={() => { setApp(null); go('signin'); }} onEdit={() => go('apply')} />
+          : mode === 'staff' ? (
+            <div className="entry-card">
+              <button type="button" className="back" onClick={() => go('signin')}>&larr; Back to sign in</button>
+              <h2>RŌUTE staff</h2>
+              <p className="muted">Review business applications and approve venues for the map.</p>
+              <button type="button" className="btn primary big" onClick={() => onSignIn({ role: 'admin', email: 'staff@route.app', name: 'RŌUTE Staff' })}>Open the review console</button>
+              <p className="muted small entry-note">Prototype: there’s no staff login yet, so anyone can open this. A real version needs staff-only sign-in on a server.</p>
+            </div>
+          ) : (
         <form className="entry-card" onSubmit={submit} noValidate>
           <h2>Sign in</h2>
           <div className="seg entry-roles" role="tablist" aria-label="Account type">
@@ -105,9 +126,9 @@ export default function Entry({ onSignIn }) {
           </label>
           {role === 'business' && (
             <label className="field">
-              <span className="field-label">Your business</span>
+              <span className="field-label">Sample venue <span className="muted">· demo only</span></span>
               <select value={venue} onChange={(e) => setVenue(e.target.value)}>
-                <option value="">Choose your venue</option>
+                <option value="">Choose a sample venue</option>
                 {CITY_LIST.map((c) => (
                   <optgroup key={c.id} label={c.name}>
                     {c.businesses.filter((b) => b.sample).map((b) => <option key={b.id} value={`${c.id}/${b.id}`}>{b.name} (sample)</option>)}
@@ -123,10 +144,10 @@ export default function Entry({ onSignIn }) {
           {role !== 'business' ? (
             <p className="entry-new">New to RŌUTE? <button type="button" className="btn" onClick={() => morph(() => { setMode('signup'); setError(''); }, 'panel')}>Create a new account</button></p>
           ) : (
-            <p className="muted small entry-new">Want to partner with us? Business accounts are set up with our partner team.</p>
+            <p className="entry-new">Not on RŌUTE yet? <button type="button" className="btn" onClick={() => { setApp(null); go('apply'); }}>List your business</button><span className="muted small">Already applied? Sign in with the email you applied with to see your status.</span></p>
           )}
           <button type="button" className="btn ghost" onClick={demo}>{role === 'business' ? 'Try the demo business' : role === 'coach' ? 'Try the demo coach' : 'Try the demo account'}</button>
-          <p className="muted small entry-note">Prototype: there are no real accounts yet. Any email and a 6+ character password signs you in on this device.</p>
+          <p className="muted small entry-note">Prototype: there are no real accounts yet. Any email and a 6+ character password signs you in on this device. <button type="button" className="linkish" onClick={() => go('staff')}>RŌUTE staff</button></p>
         </form>
         )}
       </section>

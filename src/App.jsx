@@ -9,6 +9,7 @@ import Entry, { Mark } from './components/Entry.jsx';
 import { MENU, PROFILE_PAGES, AccountPage, SettingsPage, HelpPage, PrivacyPage, Avatar } from './components/Profile.jsx';
 import { BizInfoPage, SubscriptionPage, BillingPage, EventRequestsPage, PromotionsPage } from './components/BizPages.jsx';
 import Connections from './components/Connections.jsx';
+import Review from './components/Review.jsx';
 import { StopCard } from './components/ui.jsx';
 import { plannerContext, prefsFor } from './community.js';
 import { planRoute, trailGeometries } from './planner.js';
@@ -25,6 +26,7 @@ const TABS = [
   { id: 'coaching', label: 'Coaching', icon: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },
   { id: 'discover', label: 'Discover', icon: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' },
   { id: 'social', label: 'Social', icon: 'M8 11a3 3 0 100-6 3 3 0 000 6zm8 0a3 3 0 100-6 3 3 0 000 6zM2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5' },
+  { id: 'review', label: 'Applications', icon: 'M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9' },
   { id: 'business', label: 'Dashboard', icon: 'M3 21V9l9-6 9 6v12M9 21v-6h6v6' },
   { id: 'you', label: 'You', icon: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6' },
 ];
@@ -33,6 +35,7 @@ const TABS = [
 const ACCESS = {
   user: ['discover', 'social', 'you', 'account', 'settings', 'connections', 'help', 'privacy', 'coachprofile'],
   coach: ['coaching', 'discover', 'social', 'you', 'coachprofile', 'account', 'settings', 'connections', 'help', 'privacy'],
+  admin: ['review', 'settings', 'help'],
   business: ['business', 'bizinfo', 'events', 'promotions', 'subscription', 'billing', 'settings', 'help', 'account', 'privacy'],
 };
 
@@ -158,7 +161,7 @@ function Signed({ session, onUpdate, onSignOut }) {
             <div className="account-menu" role="menu">
               <div className="menu-who"><Avatar session={session} size={44} /><b>{session.name}</b></div>
               <span className="muted small">{session.email}</span>
-              <span className="badge b-organic">{isBiz ? 'Business account' : session.role === 'coach' ? 'Coach account' : 'Runner or rider'}</span>
+              <span className="badge b-organic">{isBiz ? 'Business account' : session.role === 'coach' ? 'Coach account' : session.role === 'admin' ? 'RŌUTE staff' : 'Runner or rider'}</span>
               <nav className="menu-links">
                 {MENU[session.role].map((m, i) => (m.sep ? <span key={`sep${i}`} className="menu-sep" role="separator" /> : (
                   <a key={m.id} role="menuitem" href={m.id === 'coachprofile' ? `#/coachprofile/${session.coachId}` : `#/${m.id}`} className={tab === m.id ? 'on' : ''} onClick={() => { setMenu(false); window.scrollTo(0, 0); }}>{m.label}</a>
@@ -194,6 +197,7 @@ function Signed({ session, onUpdate, onSignOut }) {
         </main>
       )}
       {tab === 'social' && <Community city={city} onPlanEvent={planEvent} onPlanRec={planRec} session={session} />}
+      {tab === 'review' && <Review />}
       {tab === 'business' && <Business key={city.id} city={city} businessId={session.businessId} />}
       {tab === 'you' && <You city={city} />}
       {tab === 'coaching' && <CoachingPage session={session} city={city} />}
