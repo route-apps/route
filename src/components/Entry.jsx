@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { CITY_LIST } from '../data.js';
 import { morph } from '../motion.js';
-import SignUp from './SignUp.jsx';
-import BizApply, { ApplicationStatus } from './BizApply.jsx';
+// Sign-up and the business application (with its map) load only when opened.
+const SignUp = lazy(() => import('./SignUp.jsx'));
+const BizApply = lazy(() => import('./BizApply.jsx'));
+const ApplicationStatus = lazy(() => import('./BizApply.jsx').then((m) => ({ default: m.ApplicationStatus })));
 import { appForEmail } from '../applications.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -89,6 +91,7 @@ export default function Entry({ onSignIn }) {
       </section>
 
       <section className="entry-panel">
+        <Suspense fallback={<div className="entry-card muted">Loading…</div>}>
         {mode === 'signup' ? <SignUp onCreate={onSignIn} onBack={() => go('signin')} />
           : mode === 'apply' ? <BizApply key={app?.id ?? 'new'} existing={app} onBack={() => { setApp(null); go('signin'); }} />
           : mode === 'status' && app ? <ApplicationStatus app={app} onBack={() => { setApp(null); go('signin'); }} onEdit={() => go('apply')} />
@@ -150,6 +153,7 @@ export default function Entry({ onSignIn }) {
           <p className="muted small entry-note">Prototype: there are no real accounts yet. Any email and a 6+ character password signs you in on this device. <button type="button" className="linkish" onClick={() => go('staff')}>RŌUTE staff</button></p>
         </form>
         )}
+        </Suspense>
       </section>
     </main>
   );

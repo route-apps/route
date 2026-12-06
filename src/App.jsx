@@ -1,15 +1,8 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import RouteMap from './components/RouteMap.jsx';
 import Discover, { DEFAULT_PREFS } from './components/Discover.jsx';
-import ActiveRun from './components/ActiveRun.jsx';
-import Community from './components/Community.jsx';
-import Business from './components/Business.jsx';
-import You from './components/You.jsx';
 import Entry, { Mark } from './components/Entry.jsx';
 import { MENU, PROFILE_PAGES, AccountPage, SettingsPage, HelpPage, PrivacyPage, Avatar } from './components/Profile.jsx';
-import { BizInfoPage, SubscriptionPage, BillingPage, EventRequestsPage, PromotionsPage } from './components/BizPages.jsx';
-import Connections from './components/Connections.jsx';
-import Review from './components/Review.jsx';
 import { StopCard } from './components/ui.jsx';
 import { plannerContext, prefsFor } from './community.js';
 import { planRoute, trailGeometries } from './planner.js';
@@ -17,10 +10,26 @@ import { loadElevation } from './elevation.js';
 import { useLocation } from './location.js';
 import { morph } from './motion.js';
 import { consumeInitialRedirect } from './integrations/oauth.js';
-import { finishConnection } from './components/Connections.jsx';
-import { CoachingPage, CoachProfilePage } from './components/Coach.jsx';
 import { CITY_LIST, DEFAULT_CITY, getCity } from './data.js';
 import { useStored, read } from './store.js';
+
+// Pages other than Discover load the first time they're opened, so the first screen arrives sooner.
+const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
+const ActiveRun = lazy(() => import('./components/ActiveRun.jsx'));
+const Community = lazy(() => import('./components/Community.jsx'));
+const Business = lazy(() => import('./components/Business.jsx'));
+const You = lazy(() => import('./components/You.jsx'));
+const Connections = lazy(() => import('./components/Connections.jsx'));
+const Review = lazy(() => import('./components/Review.jsx'));
+const bizPages = () => import('./components/BizPages.jsx');
+const BizInfoPage = named(bizPages, 'BizInfoPage');
+const SubscriptionPage = named(bizPages, 'SubscriptionPage');
+const BillingPage = named(bizPages, 'BillingPage');
+const EventRequestsPage = named(bizPages, 'EventRequestsPage');
+const PromotionsPage = named(bizPages, 'PromotionsPage');
+const coachPages = () => import('./components/Coach.jsx');
+const CoachingPage = named(coachPages, 'CoachingPage');
+const CoachProfilePage = named(coachPages, 'CoachProfilePage');
 
 const TABS = [
   { id: 'coaching', label: 'Coaching', icon: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },
@@ -74,7 +83,7 @@ function Signed({ session, onUpdate, onSignOut }) {
   useEffect(() => { if (!isBiz) loadElevation(trailGeometries(city.id)); }, [city.id, isBiz]);
 
   // Coming back from a Strava or Spotify sign-in.
-  useEffect(() => { const r = consumeInitialRedirect(); if (r) finishConnection(r); }, []);
+  useEffect(() => { const r = consumeInitialRedirect(); if (r) import('./components/Connections.jsx').then((m) => m.finishConnection(r)); }, []);
 
   // Close the account menu whenever the page changes.
   useEffect(() => setMenu(false), [tab]);
@@ -173,6 +182,7 @@ function Signed({ session, onUpdate, onSignOut }) {
         </div>
       </header>
 
+      <Suspense fallback={<main className="page"><p className="muted">Loading…</p></main>}>
       {tab === 'discover' && (
         <main className="split">
           <div className="map-wrap">
@@ -188,11 +198,14 @@ function Signed({ session, onUpdate, onSignOut }) {
             )}
           </div>
           <aside className="panel">
+            {/* Its own boundary: if the run screen is still loading, only the panel waits, and the map stays mounted. */}
+            <Suspense fallback={<p className="muted">Loading…</p>}>
             {running && route ? (
               <ActiveRun key={route.id} route={route} progress={progress} setProgress={setProgress} onExit={() => morph(exitRun, 'panel')} places={city.businesses} city={city} />
             ) : (
               <Discover city={city} route={route} setRoute={(r) => morph(() => { setRoute(r); setPicked(null); }, 'panel')} onStart={() => morph(startRun, 'panel')} />
             )}
+            </Suspense>
           </aside>
         </main>
       )}
@@ -220,6 +233,7 @@ function Signed({ session, onUpdate, onSignOut }) {
           <button className="btn primary" onClick={() => go(allowed[0])}>{isBiz ? 'Back to the dashboard' : 'Plan a route'}</button>
         </main>
       )}
+      </Suspense>
 
       <footer className="foot">Prototype · {city.name} pilot · sample businesses and data</footer>
       {menu && <button type="button" className="scrim" aria-label="Close menu" onClick={() => setMenu(false)} />}
