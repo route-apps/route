@@ -144,6 +144,8 @@ const SAMPLES = [
 const COACHES = [
   { id: 'hiro', name: 'Coach Hiro T.', activity: 'run', bio: 'Form, cadence and running well in the heat.', specialties: ['Beginners', 'Form', 'Heat running'], certs: ['Singapore Athletics Level 1 Coach', 'CPR + AED'], years: 7, sample: true },
   { id: 'kemi', name: 'Coach Kemi A.', activity: 'run', bio: 'Strength and hill work for runners chasing a PB.', specialties: ['Hills', '10K', 'Strength'], certs: ['World Athletics Coaching Certificate', 'CPR + AED'], years: 9, sample: true },
+  { id: 'aisha', name: 'Aisha R.', kind: 'pt', trainsAt: 'outdoors', activity: 'run', bio: 'Outdoor strength and conditioning that works in the heat.', specialties: ['Strength', 'Conditioning', 'Heat training'], certs: ['ACE Certified Personal Trainer', 'CPR + AED'], years: 5, sample: true },
+  { id: 'wei', name: 'Coach Wei L.', kind: 'club', club: 'Kopi Run Club', activity: 'run', bio: 'Runs Kopi Run Club\'s coached Wednesdays and keeps every pace group together.', specialties: ['Group runs', 'Pacing', 'First 10K'], certs: ['Singapore Athletics coaching certificate', 'CPR + AED'], years: 3, sample: true },
 ];
 
 const CLUBS = [
@@ -163,6 +165,8 @@ const EVENTS = [
   // Sample paid events: classes by (sample) verified coaches.
   { id: 'c-s1', recurring: 'weekly', kind: 'instructional', title: 'Marina Bay Form & Cadence', activity: 'run', trail: 'marinabay', distance: 4, start: day(3, 7), pace: 'Any pace', level: 'Beginner', host: 'Coach Hiro T.', coachId: 'hiro', hostVerified: true, end: 'merlion', spots: 15, going: 9, price: 20, description: 'Running form, cadence and breathing, before the heat.' },
   { id: 'c-s2', recurring: 'weekly', kind: 'instructional', title: 'Southern Ridges Hill Repeats', activity: 'run', trail: 'southernridges', distance: 5, start: day(5, 18, 30), pace: '4:45–5:30/km', level: 'Advanced', host: 'Coach Kemi A.', coachId: 'kemi', hostVerified: true, end: 'henderson', spots: 12, going: 6, price: 25, description: 'Structured hill repeats on the ridge, coached.' },
+  { id: 'c-s3', recurring: 'weekly', kind: 'instructional', title: 'Marina Bay Strength & Run', activity: 'run', trail: 'marinabay', distance: 3, start: day(2, 7), pace: 'Any pace', level: 'All levels', host: 'Aisha R.', coachId: 'aisha', hostVerified: true, end: 'sg-baylight', spots: 12, going: 7, price: 25, description: 'Short runs between strength stations, before the heat, led by a certified personal trainer.' },
+  { id: 'c-s4', recurring: 'weekly', kind: 'instructional', title: 'Kopi Run Club Coached Wednesday', activity: 'run', trail: 'eastcoast', distance: 6, start: day(4, 18, 30), pace: '5:15–7:00/km', level: 'All levels', host: 'Coach Wei L.', coachId: 'wei', hostVerified: true, club: 'sg-kopirun', end: 'eclagoon', spots: 25, going: 14, price: 8, description: 'A coached club run in pace groups along East Coast Park, finishing at the hawker centre.' },
 ];
 
 // Sample members for pace matching

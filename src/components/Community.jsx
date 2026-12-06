@@ -6,6 +6,7 @@ import { ratingOf } from '../reviews.js';
 import { Stars, ReviewsBlock } from './Reviews.jsx';
 import { payForEvent, setRegistration } from '../payments.js';
 import { morph } from '../motion.js';
+import { allPros, proLabel } from './Coach.jsx';
 
 const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const money = (cur, n) => `${cur}${Number.isInteger(n) ? n : n.toFixed(2)}`;
@@ -23,13 +24,44 @@ export default function Community({ city, onPlanEvent, session }) {
         <p className="lede">Sponsored outings, club runs, classes with verified coaches, and events you create with friends.</p>
       </header>
       <div className="social-tabs">
-        <Seg value={section} onChange={setSection} options={[{ id: 'events', label: 'Events' }, { id: 'friends', label: 'Friends' }, { id: 'messages', label: 'Messages' }, { id: 'clubs', label: 'Clubs' }]} />
+        <Seg value={section} onChange={setSection} options={[{ id: 'events', label: 'Events' }, { id: 'friends', label: 'Friends' }, { id: 'messages', label: 'Messages' }, { id: 'clubs', label: 'Clubs' }, { id: 'pros', label: 'Coaches' }]} />
       </div>
       {section === 'events' && <Events city={city} onPlanEvent={onPlanEvent} session={session} />}
       {section === 'friends' && <Friends city={city} onMessage={openThread} />}
       {section === 'messages' && <Messages withName={threadWith} setWith={setThreadWith} me={session?.name} />}
       {section === 'clubs' && <Clubs city={city} />}
+      {section === 'pros' && <Pros city={city} />}
     </div>
+  );
+}
+
+// ---------------- Coaches, personal trainers and run club coaches
+function Pros({ city }) {
+  const [kind, setKind] = useState('all');
+  const [allReviews] = useStored('reviews', {});
+  const pros = allPros(city);
+  const shown = pros.filter((p) => kind === 'all' || (p.kind ?? 'coach') === kind);
+  return (
+    <>
+      <div className="filters">
+        <Seg value={kind} onChange={setKind} options={[{ id: 'all', label: 'All' }, { id: 'coach', label: 'Coaches' }, { id: 'pt', label: 'Personal trainers' }, { id: 'club', label: 'Run club coaches' }]} />
+      </div>
+      <div className="pro-grid">
+        {shown.map((p) => {
+          const r = ratingOf(allReviews, `coach:${p.id}`, p.sample);
+          return (
+            <a key={p.id} className="pro-card" href={`#/coachprofile/${p.id}`}>
+              <b>{p.name}</b>
+              <p className="muted small">{proLabel(p)}{p.sample ? ' · sample' : ''}</p>
+              {p.specialties?.length > 0 && <p className="small">{p.specialties.join(' · ')}</p>}
+              {r?.count > 0 && <Stars value={r.avg} count={r.count} />}
+            </a>
+          );
+        })}
+        {!shown.length && <p className="muted">No one here yet. Coaches and trainers appear once they're verified.</p>}
+      </div>
+      <p className="muted small top-gap">Personal trainers and run club coaches go through the same checks as coaches: a recognised certification, current first aid, and insurance.</p>
+    </>
   );
 }
 

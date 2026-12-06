@@ -25,11 +25,12 @@ const LABELS = {
   destination: { text: 'Sponsored destination', cls: 'b-sponsored' },
 };
 
-export function Badge({ tier, sample }) {
+export function Badge({ tier, sample, wished }) {
   const l = LABELS[tier];
   return (
     <span className="badges">
       <span className={`badge ${l.cls}`}>{l.text}</span>
+      {wished && <span className="badge b-wish">On your wishlist</span>}
       {sample && <span className="badge b-sample" title="Made up for this demo">Sample partner</span>}
     </span>
   );
@@ -48,11 +49,13 @@ export function StopCard({ business: b, role, at, elig }) {
             {role === 'stop' ? `At ${fmtKm(at)}` : role === 'destination' ? 'Finish' : 'Nearby'} · {type}{b.rating ? <> · {b.rating}&#9733;</> : null} · {hoursText(b)}
           </p>
         </div>
-        <Badge tier={b.tier} sample={b.sample} />
+        <Badge tier={b.tier} sample={b.sample} wished={b.wished} />
       </div>
       {b.offer && <p className="offer">{b.offer}</p>}
       <p className="small">{b.real ? b.about : b.perk}{amenities.length ? ` · ${amenities.join(' · ')}` : ''}</p>
-      {b.source && <p className="source small"><a href={b.source} target="_blank" rel="noreferrer">Source</a> · map data © OpenStreetMap</p>}
+      {b.source && (b.wish
+        ? <p className="source small"><a href={b.source} target="_blank" rel="noreferrer">Open your saved post</a></p>
+        : <p className="source small"><a href={b.source} target="_blank" rel="noreferrer">Source</a> · map data © OpenStreetMap</p>)}
       {elig && (
         <>
           <button className="linkish" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Why is this here?'}</button>

@@ -5,6 +5,7 @@ import SNAPPED from './snapped.json' with { type: 'json' };
 import { read } from './store.js';
 import { activeReports, blocksPath, placeOnPath } from './conditions.js';
 import { tastePenalty } from './routeRatings.js';
+import { withWishlist } from './wishlist.js';
 
 // Real path geometry (snapped with scripts/snap-trails.mjs); falls back to the hand-drawn waypoints.
 function geometry(t, join) {
@@ -38,6 +39,20 @@ function tracksFor(city) {
 /** Forward geometry of every trail in a city, for fetching elevation. */
 export const trailGeometries = (cityId) => tracksFor(getCity(cityId)).filter((t) => !t.reversed).map((t) => ({ id: t.trail.id, pts: t.pts }));
 
+/** How far a point is from the nearest trail in a city (km), and which trail. */
+export function nearestTrail(cityId, pos) {
+  let best = { km: Infinity, trail: null };
+  for (const tr of tracksFor(getCity(cityId))) {
+    if (tr.reversed) continue;
+    const near = nearestOnPath(tr.pts, tr.cum, pos);
+    if (near.d < best.km) best = { km: near.d, trail: tr.trail };
+  }
+  return best;
+}
+
+/** How far off a trail a destination may be (km). */
+export const REACH_KM = 0.45;
+
 /** The stretch of a path between distances a and b (km). */
 function subPath(pts, cum, a, b) {
   const out = [pointAt(pts, cum, a)];
@@ -55,7 +70,7 @@ export const startRadius = (prefs) => (prefs.start === 'here' ? 0.6 : prefs.star
 const nowDay = () => new Date().getDay();
 const openOn = (b, hour, day = nowDay()) =>
   b.open == null || (!(b.closedDays ?? []).includes(day) && hour >= b.open && hour < b.close);
-const hoursText = (b) => (b.open == null ? 'Hours vary by stall' : `Open ${fmtH(b.open)}–${fmtH(b.close)}${b.closedDays?.length ? `, closed ${b.closedDays.map((d) => DAYS[d]).join(', ')}` : ''}`);
+const hoursText = (b) => (b.wish ? 'Hours not checked: look before you go' : b.open == null ? 'Hours vary by stall' : `Open ${fmtH(b.open)}–${fmtH(b.close)}${b.closedDays?.length ? `, closed ${b.closedDays.map((d) => DAYS[d]).join(', ')}` : ''}`);
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const fmtH = (h) => { const hh = Math.floor(h % 24); const mm = Math.round((h % 1) * 60); return `${hh}:${String(mm).padStart(2, '0')}`; };
 export { hoursText };
@@ -98,7 +113,8 @@ export function speedFor(activity, difficulty) {
  * `origin` ([lat, lng]) lets a route start where you are, or within a set distance of you.
  */
 export function planRoute(prefs, seed = 0, origin = null) {
-  const city = getCity(prefs.city);
+  // Places you saved to your wishlist join the city's places as organic destinations.
+  const city = withWishlist(getCity(prefs.city));
   const { activity, distance, difficulty, scenery, destType, groupSize, startHour } = prefs;
   const pace = speedFor(activity, difficulty);
   const wantDest = prefs.mode !== 'explore';
@@ -146,7 +162,7 @@ export function planRoute(prefs, seed = 0, origin = null) {
     }
 
     for (const b of city.businesses) {
-      if (prefs.destId ? b.id !== prefs.destId : destType !== 'any' && destType !== 'none' && b.type !== destType) continue;
+      if (prefs.destId ? b.id !== prefs.destId : destType === 'wishlist' ? !b.wished : destType !== 'any' && destType !== 'none' && b.type !== destType) continue;
       const near = nearestOnPath(tr.pts, tr.cum, b.pos);
       if (near.d > 0.45 || near.s < s0 + 0.8) continue;
       const len = near.s - s0 + near.d;
@@ -159,7 +175,9 @@ export function planRoute(prefs, seed = 0, origin = null) {
       const t = terrain(near.s);
       const ratingBonus = b.rating ? (b.rating - 4) * 0.4 : 0;
       const taste = tastePenalty(tr.trail.id, b.id, ratings);
-      candidates.push({ tr, s0, s: near.s, dest: b, offKm: near.d, elig, toStart, taste, score: t.pen + err * 6 + near.d * 2 - ratingBonus + (toStart ?? 0) * 0.3 + taste + blockedOn(near.s) * 4 });
+      // A place you saved yourself is a mild plus, the same whether it's organic or sponsored.
+      const wishBonus = b.wished ? 0.8 : 0;
+      candidates.push({ tr, s0, s: near.s, dest: b, offKm: near.d, elig, toStart, taste, score: t.pen + err * 6 + near.d * 2 - ratingBonus - wishBonus + (toStart ?? 0) * 0.3 + taste + blockedOn(near.s) * 4 });
     }
   }
 
@@ -230,6 +248,7 @@ function buildRoute(c, prefs, pace, considered, city, origin) {
     group,
     considered,
     tasteBoosted: (c.taste ?? 0) < 0,
+    wishPick: Boolean(dest?.wished),
     prefs,
     endPoint: path[path.length - 1],
     crowFlyKm: hav(path[0], path[path.length - 1]),
