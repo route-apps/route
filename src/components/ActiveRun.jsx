@@ -23,7 +23,8 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
   const [reward, setReward] = useState(null);
   const [checkin, setCheckin] = useState(prefs.mode === 'explore');
   const [, setHistory] = useStored('history', []);
-  const [, setVisits] = useStored('visits', {});
+  const [, setVisits] = useStored('gpsVisits', {});
+  const [, setDemoVisits] = useStored('demoVisits', {});
   const [session] = useStored('session', null);
   const emergency = session?.emergency ?? null;
   const seen = useRef(new Set());
@@ -110,25 +111,30 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
   useEffect(() => {
     if (!done || reward) return;
     setRunning(false);
+    // Only a real GPS finish can be a verified visit: 80% of the route covered on GPS and the last fix
+    // within 50 m of the finish. Demo playback is kept apart and never counts for the business.
+    const demo = !gps;
     const coverage = gps ? Math.min(1, visited.current.size / Math.max(1, Math.round(route.distance * 10))) : 1;
-    // With GPS, the last fix must be within 50 m of the finish; demo playback ends exactly there.
-    const endDist = gps && lastFix.current ? hav(lastFix.current, route.endPoint) : 0;
-    const verified = coverage >= 0.8 && endDist < 0.05;
+    const endDist = gps && lastFix.current ? hav(lastFix.current, route.endPoint) : null;
+    const verified = !demo && coverage >= 0.8 && endDist != null && endDist < 0.05;
     const code = `RTE-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const entry = {
       id: code, at: new Date().toISOString(), activity: prefs.activity, trail: route.trail.name, trailId: route.trail.id, city: prefs.city,
       dest: route.dest?.name ?? null, destId: route.dest?.id ?? null, distance: route.distance,
-      minutes: elapsed || route.minutes, gain: route.gain, kcal: route.kcal, verified, mode: prefs.mode,
+      minutes: elapsed || route.minutes, gain: route.gain, kcal: route.kcal, verified, demo, mode: prefs.mode,
     };
     setHistory((h) => [entry, ...h].slice(0, 50));
-    if (route.dest) setVisits((v) => ({ ...v, [route.dest.id]: (v[route.dest.id] ?? 0) + 1 }));
+    if (route.dest && verified) setVisits((v) => ({ ...v, [route.dest.id]: (v[route.dest.id] ?? 0) + 1 }));
+    if (route.dest && demo) setDemoVisits((v) => ({ ...v, [route.dest.id]: (v[route.dest.id] ?? 0) + 1 }));
     const offer = route.dest?.offer;
-    if (verified && offer) {
+    const base = { code, coverage, endDist, verified, demo, offer: null, url: null };
+    // Demo playback still shows what the reward looks like, clearly marked as a preview.
+    if ((verified || demo) && offer) {
       QRCode.toDataURL(`${location.origin}/#/redeem/${code}`, { margin: 1, width: 220, color: { dark: '#202c3b', light: '#ffffff' } })
-        .then((url) => setReward({ code, url, offer, coverage }))
-        .catch(() => setReward({ code, url: null, offer, coverage }));
+        .then((url) => setReward({ ...base, url, offer }))
+        .catch(() => setReward({ ...base, offer }));
     } else {
-      setReward({ code, url: null, offer: null, coverage });
+      setReward(base);
     }
   }, [done]);
 
@@ -150,17 +156,27 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
           <div className="stat"><span>Energy</span><b>~{route.kcal} kcal</b></div>
         </div>
         {reward.offer ? (
-          <section className="reward">
+          <section className={`reward ${reward.demo ? 'demo' : ''}`}>
             <div>
-              <p className="eyebrow">Verified visit · reward unlocked</p>
+              <p className="eyebrow">{reward.demo ? 'Demo preview · not a real visit' : 'Verified visit · reward unlocked'}</p>
               <h3>{reward.offer}</h3>
-              <p className="muted small">Show this code at {route.dest.name} within 3 hours. Route coverage {Math.round(reward.coverage * 100)}%, finish confirmed at the door.</p>
-              <p className="code">{reward.code}</p>
+              <p className="muted small">
+                {reward.demo
+                  ? `This is what the reward looks like. Demo playback doesn't unlock it and isn't counted as a visit to ${route.dest.name}. Use your GPS on a real ${prefs.activity} to earn it.`
+                  : `Show this code at ${route.dest.name} within 3 hours. Route coverage ${Math.round(reward.coverage * 100)}%, finish confirmed at the door.`}
+              </p>
+              <p className="code">{reward.demo ? 'DEMO' : reward.code}</p>
             </div>
-            {reward.url && <img src={reward.url} alt={`Reward code ${reward.code}`} width="160" height="160" />}
+            {reward.url && !reward.demo && <img src={reward.url} alt={`Reward code ${reward.code}`} width="160" height="160" />}
           </section>
+        ) : !reward.demo && !reward.verified && route.dest ? (
+          <p className="warn">
+            We couldn't verify this visit, so it isn't counted for {route.dest.name} and no reward unlocks.{' '}
+            {reward.coverage < 0.8 ? `GPS tracked ${Math.round(reward.coverage * 100)}% of the route; at least 80% is needed.` : ''}
+            {reward.endDist == null ? ' We had no GPS fix at the finish.' : reward.endDist >= 0.05 ? ` Your last GPS fix was ${fmtKm(reward.endDist)} from the finish.` : ''}
+          </p>
         ) : (
-          <p className="muted">Saved to your history.{route.dest ? ` ${route.dest.name} has no active offer today.` : ''}</p>
+          <p className="muted">Saved to your history{reward.demo ? ' as a demo run' : ''}.{route.dest && !route.dest.offer ? ` ${route.dest.name} has no active offer today.` : ''}</p>
         )}
         <RateRoute route={route} />
         <button className="btn primary big cta" onClick={onExit}>Done</button>
@@ -195,6 +211,7 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
         </div>
       )}
       {gpsError && <p className="warn">{gpsError}</p>}
+      {!gps && <p className="muted small">Demo playback is for trying the app. It doesn't count as a visit or unlock rewards.</p>}
 
       <section className="card guide">
         <div className="guide-top">

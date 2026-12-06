@@ -40,7 +40,11 @@ export default function Business({ city, businessId }) {
   // Signed-in partners only ever see their own venue.
   const id = city.businesses.some((x) => x.id === businessId) ? businessId : city.businesses.find((x) => x.sample).id;
   const cur = city.currency;
-  const [visits] = useStored('visits', {});
+  // Only verified GPS finishes count. (The old `visits` counter also counted failed and demo runs,
+  // so it is left behind rather than carried over.) Demo playback is tallied separately.
+  const [visits] = useStored('gpsVisits', {});
+  const [demoVisits] = useStored('demoVisits', {});
+  const demo = demoVisits[id] ?? 0;
   const b = city.businesses.find((x) => x.id === id);
   const m = metrics(b, visits[id] ?? 0, city.events.filter((e) => e.end === b.id));
   const plan = b.tier === 'organic' ? 'listing' : b.tier;
@@ -64,8 +68,13 @@ export default function Business({ city, businessId }) {
       <div className="biz-pick">
         <h2 className="biz-name">{b.name}</h2>
         <Badge tier={b.tier} sample={b.sample} />
-        <span className="muted small">Last 30 days · sample data{visits[id] ? ` + ${visits[id]} visit${visits[id] > 1 ? 's' : ''} from your test runs` : ''}</span>
+        <span className="muted small">Last 30 days · sample data{visits[id] ? ` + ${visits[id]} verified GPS visit${visits[id] > 1 ? 's' : ''} from your runs` : ''}</span>
       </div>
+      {demo > 0 && (
+        <p className="muted small demo-note">
+          {demo} demo run{demo > 1 ? 's' : ''} ended here. Demo playback isn't counted as a visit, isn't billed, and doesn't appear in the numbers below.
+        </p>
+      )}
 
       <div className="kpis">
         <Kpi k="Verified visits" v={n(m.visits)} sub={`${Math.round((m.visits / m.routed) * 100)}% of people routed past`} />
