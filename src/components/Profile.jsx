@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useStored } from '../store.js';
 import { INTERESTS } from '../community.js';
+import { GENDERS, MIN_AGE, PHONE, FREQUENCIES, EXPERIENCE } from '../account.js';
+export { MIN_AGE };
 
 /** Defaults for everything people can change in Settings. */
 export const DEFAULT_SETTINGS = {
@@ -81,8 +83,7 @@ const Toggle = ({ on, onChange, label }) => (
   <button type="button" role="switch" aria-checked={on} aria-label={label} className={`switch ${on ? 'on' : ''}`} onClick={() => onChange(!on)}><i /></button>
 );
 
-const GENDERS = ['Woman', 'Man', 'Non-binary', 'Prefer to self-describe', 'Prefer not to say'];
-export const MIN_AGE = 13;
+
 
 /** Crop an image to a centred square and shrink it to 256 px, so it's small enough to keep on the device. */
 async function squarePhoto(file) {
@@ -109,6 +110,8 @@ export function AccountPage({ session, onUpdate, venue }) {
   const [d, setD] = useState({
     name: session.name, bio: session.bio ?? '', age: session.age ?? '', gender: session.gender ?? '', genderSelf: session.genderSelf ?? '',
     showAge: session.showAge ?? false, showGender: session.showGender ?? false, photo: session.photo ?? null, interests: session.interests ?? [],
+    phone: session.phone ?? '', emergencyName: session.emergency?.name ?? '', emergencyPhone: session.emergency?.phone ?? '',
+    frequency: session.running?.frequency ?? '', experience: session.running?.experience ?? '',
   });
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState('');
@@ -130,8 +133,13 @@ export function AccountPage({ session, onUpdate, venue }) {
     const age = d.age === '' ? null : Number(d.age);
     if (age != null && !(Number.isInteger(age) && age >= MIN_AGE && age <= 110)) return setErr(`Age must be a whole number from ${MIN_AGE} to 110.`);
     if (d.gender === 'Prefer to self-describe' && !d.genderSelf.trim()) return setErr('Describe your gender, or pick another option.');
+    if (d.phone.trim() && !PHONE.test(d.phone.trim())) return setErr('Check the phone number, or leave it blank.');
+    if ((d.emergencyName.trim() || d.emergencyPhone.trim()) && !(d.emergencyName.trim() && PHONE.test(d.emergencyPhone.trim()))) return setErr('Add both a name and a valid phone number for your emergency contact, or leave both blank.');
     setErr('');
-    onUpdate({ ...d, name: d.name.trim(), bio: d.bio.trim().slice(0, 160), age, genderSelf: d.genderSelf.trim().slice(0, 30) });
+    const { emergencyName, emergencyPhone, frequency, experience, ...rest } = d;
+    onUpdate({ ...rest, phone: d.phone.trim() || null,
+      emergency: emergencyName.trim() ? { name: emergencyName.trim(), phone: emergencyPhone.trim() } : null,
+      running: { ...(session.running ?? {}), frequency, experience }, name: d.name.trim(), bio: d.bio.trim().slice(0, 160), age, genderSelf: d.genderSelf.trim().slice(0, 30) });
     setSaved(true);
   };
 
@@ -191,6 +199,34 @@ export function AccountPage({ session, onUpdate, venue }) {
             <label className="toggle"><input type="checkbox" checked={d.showAge} onChange={(e) => set({ showAge: e.target.checked })} /> Show my age on my profile</label>
             <label className="toggle"><input type="checkbox" checked={d.showGender} onChange={(e) => set({ showGender: e.target.checked })} /> Show my gender on my profile</label>
             <p className="muted small">RŌUTE is for people aged {MIN_AGE} and over.</p>
+          </section>
+        )}
+
+        {!biz && (
+          <section className="card">
+            <h3>Contact and safety</h3>
+            <div className="grid2">
+              <label className="field"><span className="field-label">Phone <span className="muted">· optional</span></span><input type="tel" value={d.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
+            </div>
+            <p className="muted small">Emergency contact, used only for safety check-ins during a run.</p>
+            <div className="grid2">
+              <label className="field"><span className="field-label">Emergency contact name</span><input value={d.emergencyName} maxLength={60} onChange={(e) => set({ emergencyName: e.target.value })} /></label>
+              <label className="field"><span className="field-label">Their phone</span><input type="tel" value={d.emergencyPhone} onChange={(e) => set({ emergencyPhone: e.target.value })} /></label>
+            </div>
+          </section>
+        )}
+
+        {!biz && (
+          <section className="card">
+            <h3>Your running</h3>
+            <div className="grid2">
+              <label className="field"><span className="field-label">How often</span>
+                <select value={d.frequency} onChange={(e) => set({ frequency: e.target.value })}><option value="">Choose…</option>{FREQUENCIES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select>
+              </label>
+              <label className="field"><span className="field-label">Experience</span>
+                <select value={d.experience} onChange={(e) => set({ experience: e.target.value })}><option value="">Choose…</option>{EXPERIENCE.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select>
+              </label>
+            </div>
           </section>
         )}
 

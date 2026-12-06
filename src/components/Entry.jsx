@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CITY_LIST } from '../data.js';
 import { morph } from '../motion.js';
+import SignUp from './SignUp.jsx';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -30,6 +31,7 @@ export default function Entry({ onSignIn }) {
   const [password, setPassword] = useState('');
   const [venue, setVenue] = useState('');
   const [error, setError] = useState('');
+  const [mode, setMode] = useState('signin');
 
   const pick = (r) => r !== role && morph(() => { setRole(r); setError(''); }, 'seg');
 
@@ -77,6 +79,7 @@ export default function Entry({ onSignIn }) {
       </section>
 
       <section className="entry-panel">
+        {mode === 'signup' ? <SignUp onCreate={onSignIn} onBack={() => morph(() => setMode('signin'), 'panel')} /> : (
         <form className="entry-card" onSubmit={submit} noValidate>
           <h2>Sign in</h2>
           <div className="seg entry-roles" role="tablist" aria-label="Account type">
@@ -117,9 +120,15 @@ export default function Entry({ onSignIn }) {
           {error && <p className="warn" role="alert">{error}</p>}
 
           <button type="submit" className="btn primary big">{role === 'business' ? 'Sign in to the dashboard' : role === 'coach' ? 'Sign in as a coach' : 'Sign in'}</button>
+          {role !== 'business' ? (
+            <p className="entry-new">New to RŌUTE? <button type="button" className="btn" onClick={() => morph(() => { setMode('signup'); setError(''); }, 'panel')}>Create a new account</button></p>
+          ) : (
+            <p className="muted small entry-new">Want to partner with us? Business accounts are set up with our partner team.</p>
+          )}
           <button type="button" className="btn ghost" onClick={demo}>{role === 'business' ? 'Try the demo business' : role === 'coach' ? 'Try the demo coach' : 'Try the demo account'}</button>
           <p className="muted small entry-note">Prototype: there are no real accounts yet. Any email and a 6+ character password signs you in on this device.</p>
         </form>
+        )}
       </section>
     </main>
   );

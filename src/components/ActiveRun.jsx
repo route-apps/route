@@ -24,6 +24,8 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
   const [checkin, setCheckin] = useState(prefs.mode === 'explore');
   const [, setHistory] = useStored('history', []);
   const [, setVisits] = useStored('visits', {});
+  const [session] = useStored('session', null);
+  const emergency = session?.emergency ?? null;
   const seen = useRef(new Set());
   const visited = useRef(new Set());
   const lastFix = useRef(null);
@@ -210,7 +212,8 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
 
       <section className="card">
         <h3>Safety</h3>
-        <label className="toggle"><input type="checkbox" checked={checkin} onChange={(e) => setCheckin(e.target.checked)} /> Check in with my emergency contact if I stop moving for 10 min</label>
+        <label className="toggle"><input type="checkbox" checked={checkin} onChange={(e) => setCheckin(e.target.checked)} /> Check in with {emergency ? emergency.name : 'my emergency contact'} if I stop moving for 10 min</label>
+        {!emergency && <p className="muted small">Add an emergency contact in <a href="#/account">your profile</a> to use check-ins.</p>}
         <p className="muted small">{route.trail.lit}.</p>
       </section>
 
