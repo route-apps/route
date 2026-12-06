@@ -690,3 +690,18 @@ img.coach-avatar { object-fit: cover; }
 .diff-facts li.drives span { color: var(--ink); font-weight: 500; }
 .lvl-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .b-trend { background: #fff4d6; color: #7a5300; }
+/* ---------- Sign up ---------- */
+.entry-new { display: flex; flex-direction: column; gap: 8px; align-items: stretch; text-align: center; font-size: 14px; color: var(--ink-2); margin: 4px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.signup { width: min(480px, 100%); }
+.signup .back { align-self: flex-start; }
+.steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.steps li { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
+.steps li span { height: 4px; border-radius: 2px; background: var(--line); font-size: 0; }
+.steps li.on, .steps li.done { color: var(--ink); }
+.steps li.on span, .steps li.done span { background: var(--teal); }
+.choice-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choice { text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; font: inherit; color: var(--ink); }
+.choice span { font-size: 12px; color: var(--muted); }
+.choice.on { border-color: var(--teal); background: var(--teal-bg); box-shadow: inset 0 0 0 1px var(--teal); }
+.field-group { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.signup .seg button { flex: 1; }
