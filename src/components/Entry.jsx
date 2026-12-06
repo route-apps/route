@@ -105,14 +105,14 @@ export default function Entry({ onSignIn }) {
           <h2>Sign in</h2>
           <div className="seg entry-roles" role="tablist" aria-label="Account type">
             <button type="button" role="tab" aria-selected={role === 'user'} className={role === 'user' ? 'on' : ''} style={role === 'user' ? { viewTransitionName: 'role-pill' } : undefined} onClick={() => pick('user')}>Runner or rider</button>
-            <button type="button" role="tab" aria-selected={role === 'coach'} className={role === 'coach' ? 'on' : ''} style={role === 'coach' ? { viewTransitionName: 'role-pill' } : undefined} onClick={() => pick('coach')}>Coach</button>
+            <button type="button" role="tab" aria-selected={role === 'coach'} className={role === 'coach' ? 'on' : ''} style={role === 'coach' ? { viewTransitionName: 'role-pill' } : undefined} onClick={() => pick('coach')}>Coach or PT</button>
             <button type="button" role="tab" aria-selected={role === 'business'} className={role === 'business' ? 'on' : ''} style={role === 'business' ? { viewTransitionName: 'role-pill' } : undefined} onClick={() => pick('business')}>Business</button>
           </div>
           <p className="muted small entry-for">
             {role === 'user'
               ? 'Plan routes, join group outings and track your progress.'
               : role === 'coach'
-                ? 'Get verified, run paid classes and build your reviews. You can still plan your own routes.'
+                ? 'For running and cycling coaches, personal trainers and run club coaches. Get verified, run paid classes and build your reviews. You can still plan your own routes.'
                 : 'See verified visits, offers redeemed and peak times for your venue.'}
           </p>
 

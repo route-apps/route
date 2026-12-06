@@ -8,7 +8,14 @@ import { Stars, ReviewsBlock } from './Reviews.jsx';
 import { useReviews } from '../reviews.js';
 import { morph } from '../motion.js';
 
-const CERTS = [
+// The kinds of professional who can run classes. Each brings the certifications that fit it.
+export const PRO_KINDS = {
+  coach: 'Running or cycling coach',
+  pt: 'Personal trainer',
+  club: 'Run club coach',
+};
+
+const COACH_CERTS = [
   'Athletics Canada / NCCP Run Coach',
   'Cycling Canada coach (NCCP)',
   'Singapore Athletics coaching certificate',
@@ -17,17 +24,59 @@ const CERTS = [
   'RRCA Certified Running Coach',
   'UESCA Running or Cycling Coach',
   'USA Track & Field (USATF) Level 1+',
-  'Other recognised certification',
 ];
 
+const CERTS = {
+  coach: [...COACH_CERTS, 'Other recognised certification'],
+  pt: [
+    'ACE Certified Personal Trainer',
+    'NASM Certified Personal Trainer',
+    'ACSM Certified Personal Trainer',
+    'NSCA Certified Personal Trainer (NSCA-CPT)',
+    'canfitpro Personal Training Specialist',
+    'BCRPA Personal Trainer',
+    'Other recognised certification',
+  ],
+  club: [
+    'RRCA Run Club Leader or Coach',
+    'Athletics Canada / NCCP Run Leader',
+    'Singapore Athletics coaching certificate',
+    ...COACH_CERTS.filter((c) => !c.startsWith('Athletics Canada') && !c.startsWith('Singapore Athletics') && !c.startsWith('RRCA')),
+    'Other recognised certification',
+  ],
+};
+
+export const TRAINS_AT = { outdoors: 'Outdoors on RŌUTE trails', gym: 'In a gym or studio', both: 'Outdoors and in a gym' };
+
 const blankProfile = (session) => ({
-  name: session.name, bio: '', specialties: '', activity: 'run', years: 1, status: 'draft',
-  application: { cert: CERTS[0], certId: '', certYear: '', firstAid: false, firstAidExpiry: '', insurance: false, conduct: false, proof: '' },
+  name: session.name, bio: '', specialties: '', activity: 'run', years: 1, status: 'draft', kind: 'coach', club: '', trainsAt: 'outdoors',
+  application: { cert: CERTS.coach[0], certId: '', certYear: '', firstAid: false, firstAidExpiry: '', insurance: false, conduct: false, proof: '' },
 });
+
+/** How a professional is described: "Running coach", "Personal trainer", "Run club coach · Kopi Run Club". */
+export function proLabel(p) {
+  const kind = p.kind ?? 'coach';
+  if (kind === 'pt') return 'Personal trainer';
+  if (kind === 'club') return `Run club coach${p.club ? ` · ${p.club}` : ''}`;
+  return `${p.activity === 'ride' ? 'Cycling' : p.activity === 'both' ? 'Running & cycling' : 'Running'} coach`;
+}
+
+/** Sample coaches in a city plus your own verified profile, for the Social directory. */
+export function allPros(city) {
+  const list = (city.coaches ?? []).map((c) => ({ ...c, verified: true }));
+  for (const k of Object.keys(localStorage)) {
+    if (!k.startsWith('detour:coachProfile:')) continue;
+    const id = k.slice('detour:coachProfile:'.length);
+    const p = read(`coachProfile:${id}`, null);
+    if (p?.status !== 'verified' || list.some((c) => c.id === id)) continue;
+    list.push({ id, name: p.name, kind: p.kind ?? 'coach', activity: p.activity, club: p.club, bio: p.bio, specialties: String(p.specialties || '').split(',').map((x) => x.trim()).filter(Boolean), verified: true });
+  }
+  return list;
+}
 
 export function useCoachProfile(session) {
   const [p, setP] = useStored(`coachProfile:${session.coachId}`, null);
-  const profile = p ?? blankProfile(session);
+  const profile = { ...blankProfile(session), ...(p ?? {}) };
   return [profile, (patch) => setP({ ...profile, ...patch })];
 }
 
@@ -64,12 +113,12 @@ export function CoachingPage({ session, city }) {
       <header className="intro">
         <p className="eyebrow">Coach account</p>
         <h1>{profile.status === 'verified' ? `Welcome back, ${profile.name.split(' ')[0]}.` : 'Set up your coaching profile.'}</h1>
-        <p className="lede">Verified coaches can run paid classes. RŌUTE collects payments and sends your share after each class, minus a 10% fee.</p>
+        <p className="lede">Verified coaches, personal trainers and run club coaches can run paid classes. RŌUTE collects payments and sends your share after each class, minus a 10% fee.</p>
       </header>
 
       <section className="card">
         <div className="coach-status">
-          <div><b>{profile.name}</b><p className="muted small">{profile.activity === 'ride' ? 'Cycling' : 'Running'} coach{profile.years ? ` · ${profile.years} yr${profile.years > 1 ? 's' : ''}` : ''}</p></div>
+          <div><b>{profile.name}</b><p className="muted small">{proLabel(profile)}{profile.years ? ` · ${profile.years} yr${profile.years > 1 ? 's' : ''}` : ''}</p></div>
           <span className={`badge ${STATUS[profile.status][1]}`}>{STATUS[profile.status][0]}</span>
         </div>
         <ol className="steps">
@@ -92,10 +141,28 @@ export function CoachingPage({ session, city }) {
           <h3>Your profile</h3>
           <form className="set-form" onSubmit={(e) => { e.preventDefault(); morph(() => setStep(2), 'panel'); }}>
             <div className="grid2">
+              <label className="field"><span className="field-label">You are a</span>
+                <select value={profile.kind} onChange={(e) => update({ kind: e.target.value, application: { ...app, cert: CERTS[e.target.value][0] } })}>
+                  {Object.entries(PRO_KINDS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </label>
+              {profile.kind === 'pt' && (
+                <label className="field"><span className="field-label">Where you train people</span>
+                  <select value={profile.trainsAt} onChange={(e) => update({ trainsAt: e.target.value })}>
+                    {Object.entries(TRAINS_AT).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  </select>
+                </label>
+              )}
+              {profile.kind === 'club' && (
+                <label className="field"><span className="field-label">Your club</span>
+                  <input type="text" list="club-names" value={profile.club} onChange={(e) => update({ club: e.target.value })} maxLength={50} placeholder="Club name" />
+                  <datalist id="club-names">{(city.clubs ?? []).map((c) => <option key={c.id} value={c.name} />)}</datalist>
+                </label>
+              )}
               <label className="field"><span className="field-label">Name shown to people</span><input type="text" value={profile.name} onChange={(e) => update({ name: e.target.value })} maxLength={40} /></label>
               <label className="field"><span className="field-label">You coach</span><select value={profile.activity} onChange={(e) => update({ activity: e.target.value })}><option value="run">Running</option><option value="ride">Cycling</option><option value="both">Running and cycling</option></select></label>
               <label className="field"><span className="field-label">Years coaching</span><input type="number" min="0" max="60" value={profile.years} onChange={(e) => update({ years: Number(e.target.value) })} /></label>
-              <label className="field"><span className="field-label">Specialties (comma separated)</span><input type="text" value={profile.specialties} onChange={(e) => update({ specialties: e.target.value })} placeholder="Beginners, hills, 10K" maxLength={100} /></label>
+              <label className="field"><span className="field-label">Specialties (comma separated)</span><input type="text" value={profile.specialties} onChange={(e) => update({ specialties: e.target.value })} placeholder={profile.kind === 'pt' ? 'Strength for runners, mobility, injury comeback' : 'Beginners, hills, 10K'} maxLength={100} /></label>
             </div>
             <label className="field"><span className="field-label">About you</span><textarea rows="3" value={profile.bio} onChange={(e) => update({ bio: e.target.value })} maxLength={400} placeholder="How you coach and who you help" /></label>
             <div className="actions"><button className="btn primary" type="submit" disabled={!profile.bio.trim()}>Next: credentials</button></div>
@@ -109,7 +176,7 @@ export function CoachingPage({ session, city }) {
           {profile.status !== 'draft' ? <p className="small">Submitted {new Date(profile.submittedAt).toLocaleDateString()} · {app.cert}</p> : (
             <form className="set-form" onSubmit={submitCreds}>
               <div className="grid2">
-                <label className="field"><span className="field-label">Coaching certification</span><select value={app.cert} onChange={(e) => setApp('cert', e.target.value)}>{CERTS.map((c) => <option key={c}>{c}</option>)}</select></label>
+                <label className="field"><span className="field-label">{profile.kind === 'pt' ? 'Personal training certification' : 'Coaching certification'}</span><select value={app.cert} onChange={(e) => setApp('cert', e.target.value)}>{CERTS[profile.kind].map((c) => <option key={c}>{c}</option>)}</select></label>
                 <label className="field"><span className="field-label">Certificate or licence number</span><input type="text" value={app.certId} onChange={(e) => setApp('certId', e.target.value)} maxLength={40} /></label>
                 <label className="field"><span className="field-label">Year certified</span><input type="number" min="1970" max={new Date().getFullYear()} value={app.certYear} onChange={(e) => setApp('certYear', e.target.value)} /></label>
                 <label className="field"><span className="field-label">Proof (photo or PDF)</span><input type="file" accept="image/*,.pdf" onChange={(e) => setApp('proof', e.target.files?.[0]?.name ?? '')} /></label>
@@ -159,7 +226,7 @@ export function CoachProfilePage({ id, city, session }) {
   const local = read(`coachProfile:${id}`, null);
   const sampleCoach = (city.coaches ?? []).find((c) => c.id === id);
   const coach = sampleCoach ?? (local ? {
-    id, name: local.name, bio: local.bio, activity: local.activity, years: local.years,
+    id, name: local.name, bio: local.bio, activity: local.activity, years: local.years, kind: local.kind ?? 'coach', club: local.club, trainsAt: local.trainsAt,
     specialties: String(local.specialties || '').split(',').map((x) => x.trim()).filter(Boolean),
     certs: local.status === 'verified' ? [local.application.cert, local.application.firstAid ? 'First aid / CPR' : null].filter(Boolean) : [],
     verified: local.status === 'verified',
@@ -176,14 +243,15 @@ export function CoachProfilePage({ id, city, session }) {
           ? <img className="coach-avatar" src={session.photo} alt="" />
           : <span className="coach-avatar" aria-hidden="true">{coach.name.replace(/^Coach /, '')[0]}</span>}
         <div>
-          <p className="eyebrow">{coach.activity === 'ride' ? 'Cycling' : coach.activity === 'both' ? 'Running & cycling' : 'Running'} coach</p>
+          <p className="eyebrow">{proLabel(coach)}</p>
           <h1>{coach.name}</h1>
-          <p className="badges left">{verified ? <span className="badge b-verified">✓ Verified coach</span> : <span className="badge b-sample">Not yet verified</span>}{sampleCoach && <span className="badge b-sample">Sample coach</span>}</p>
+          <p className="badges left">{verified ? <span className="badge b-verified">✓ Verified {coach.kind === 'pt' ? 'trainer' : 'coach'}</span> : <span className="badge b-sample">Not yet verified</span>}{sampleCoach && <span className="badge b-sample">Sample profile</span>}</p>
         </div>
       </header>
       <section className="card">
         {coach.bio && <p>{coach.bio}</p>}
         <div className="set-meta top-gap">
+          {coach.kind === 'pt' && coach.trainsAt && <span><span className="muted">Trains</span> {TRAINS_AT[coach.trainsAt]}</span>}
           {coach.years != null && <span><span className="muted">Experience</span> {coach.years} year{coach.years === 1 ? '' : 's'}</span>}
           {coach.specialties?.length > 0 && <span><span className="muted">Specialties</span> {coach.specialties.join(', ')}</span>}
         </div>

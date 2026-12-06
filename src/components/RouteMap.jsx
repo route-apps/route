@@ -26,6 +26,7 @@ function Fit({ city, route }) {
 }
 
 const tierColor = (t) => (t === 'organic' ? '#527a77' : '#202c3b');
+const WISH_RING = '#d98a2b';
 
 // CARTO Positron: a light, quiet basemap that lets the teal route stand out.
 // Free with a CARTO basemaps key (VITE_CARTO_KEY); without one CARTO adds an "API key required" watermark.
@@ -51,9 +52,9 @@ export default function RouteMap({ city, route, progress = null, surprise = fals
 
       {!route &&
         city.businesses.map((b) => (
-          <CircleMarker key={b.id} center={b.pos} radius={7} pathOptions={{ color: '#fff', weight: 2, fillColor: tierColor(b.tier), fillOpacity: 1 }}
+          <CircleMarker key={b.id} center={b.pos} radius={b.wished ? 8 : 7} pathOptions={{ color: b.wished ? WISH_RING : '#fff', weight: b.wished ? 3 : 2, fillColor: tierColor(b.tier), fillOpacity: 1 }}
             eventHandlers={{ click: () => onPick?.(b) }}>
-            <Tooltip direction="top" offset={[0, -6]}>{b.name}{b.tier !== 'organic' ? ' · Sponsored' : ''}{b.sample ? ' (sample)' : ''}</Tooltip>
+            <Tooltip direction="top" offset={[0, -6]}>{b.name}{b.tier !== 'organic' ? ' · Sponsored' : ''}{b.sample ? ' (sample)' : ''}{b.wished ? ' · On your wishlist' : ''}</Tooltip>
           </CircleMarker>
         ))}
 
