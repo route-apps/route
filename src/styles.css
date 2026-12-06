@@ -705,3 +705,29 @@ img.coach-avatar { object-fit: cover; }
 .choice.on { border-color: var(--teal); background: var(--teal-bg); box-shadow: inset 0 0 0 1px var(--teal); }
 .field-group { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .signup .seg button { flex: 1; }
+/* ---------- Business applications ---------- */
+.apply { width: min(560px, 100%); }
+.pin-map { height: 260px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); margin-top: 8px; }
+.pin-map .map { height: 100%; width: 100%; }
+.hours-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 38px; }
+.hours-row .toggle { margin: 0; min-width: 130px; }
+.hours-times { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.hours-times input { width: 112px; }
+.file-btn { align-self: flex-start; }
+.status { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.st-pending { background: #fff4d6; color: #7a5300; }
+.st-info { background: #e8eefc; color: #2c4a8a; }
+.st-approved { background: var(--teal-bg); color: var(--teal-ink); }
+.st-rejected { background: var(--danger-bg); color: var(--danger); }
+.entry-card .status { align-self: flex-start; }
+.timeline { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.review-grid { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+.review-list { display: flex; flex-direction: column; gap: 8px; }
+.app-row { text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; color: var(--ink); }
+.app-row.on { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }
+.app-row-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.review-detail h4 { margin: 16px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.hours-list { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.hours-list b { display: inline-block; width: 40px; }
+.decide { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 760px) { .review-grid { grid-template-columns: 1fr; } }

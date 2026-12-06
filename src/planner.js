@@ -55,7 +55,7 @@ const nowDay = () => new Date().getDay();
 // empty when closed) or one daily span (`open`/`close`, with `closedDays`). Hours past 24 run after midnight.
 const spansOn = (b, day) => (b.hours ? b.hours[day] ?? [] : (b.closedDays ?? []).includes(day) ? [] : [[b.open, b.close]]);
 const unknownHours = (b) => !b.hours && b.open == null;
-const openOn = (b, hour, day = nowDay()) => unknownHours(b) || spansOn(b, day).some(([o, c]) => hour >= o && hour < c);
+export const openOn = (b, hour, day = nowDay()) => unknownHours(b) || spansOn(b, day).some(([o, c]) => hour >= o && hour < c);
 const hoursText = (b, day = nowDay()) => {
   if (unknownHours(b)) return b.hoursNote ?? (b.type === 'hawker' ? 'Hours vary by stall' : 'Hours vary: check before you go');
   const spans = spansOn(b, day);

@@ -1,6 +1,6 @@
 import { useStored } from '../store.js';
 import { Badge } from './ui.jsx';
-import { SPONSOR_RULES } from '../planner.js';
+import { SPONSOR_RULES, openOn } from '../planner.js';
 
 // Deterministic sample numbers per business so the dashboard is stable between visits.
 function rng(seed) {
@@ -20,7 +20,7 @@ function metrics(b, localVisits, events) {
   const hours = Array.from({ length: 15 }, (_, i) => {
     const h = i + 6;
     const peak = Math.exp(-((h - 9.5) ** 2) / 3) * 1 + Math.exp(-((h - 17.5) ** 2) / 4) * 0.6;
-    return { h, v: h >= b.open && h < b.close ? peak * (0.8 + r() * 0.4) : 0 };
+    return { h, v: openOn(b, h) ? peak * (0.8 + r() * 0.4) : 0 };
   });
   const weeks = Array.from({ length: 8 }, (_, i) => Math.round((visits / 8) * (0.6 + i * 0.07 + r() * 0.2)));
   return { routed, selected, visits, redeemed, repeat, attendance, events, spend, revenue: visits * spend, hours, weeks };

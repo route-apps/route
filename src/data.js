@@ -1,3 +1,4 @@
+import { approvedVenues } from './applications.js';
 import vancouver from './cities/vancouver.js';
 import singapore from './cities/singapore.js';
 
@@ -6,7 +7,12 @@ export const CITIES = { vancouver, singapore };
 export const CITY_LIST = Object.values(CITIES);
 export const DEFAULT_CITY = 'vancouver';
 
-export const getCity = (id) => CITIES[id] ?? CITIES[DEFAULT_CITY];
+/** A city, plus any partner venues RŌUTE staff have approved. */
+export const getCity = (id) => {
+  const c = CITIES[id] ?? CITIES[DEFAULT_CITY];
+  const extra = approvedVenues(c.id);
+  return extra.length ? { ...c, businesses: [...c.businesses, ...extra] } : c;
+};
 
 /** The city a site address belongs to (e.g. route-sg.vercel.app → singapore), or null. */
 export const cityForHost = (hostname) => CITY_LIST.find((c) => hostname.split('.')[0] === c.host)?.id ?? null;

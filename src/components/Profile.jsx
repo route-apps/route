@@ -52,6 +52,12 @@ export const MENU = {
     { id: 'settings', label: 'Settings' },
     { id: 'help', label: 'Help & support' },
   ],
+  admin: [
+    { id: 'review', label: 'Business applications' },
+    { sep: true },
+    { id: 'settings', label: 'Settings' },
+    { id: 'help', label: 'Help & support' },
+  ],
 };
 export const PROFILE_PAGES = ['coachprofile', 'account', 'settings', 'connections', 'help', 'privacy', 'bizinfo', 'subscription', 'billing', 'events', 'promotions'];
 
