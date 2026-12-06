@@ -11,10 +11,22 @@ function encode(obj, prefix = '', out = []) {
   return out.join('&');
 }
 
-export async function stripe(path, { method = 'GET', body } = {}) {
+// Pinned so a change to the account's default API version can't change these responses under us.
+const API_VERSION = '2025-03-31.basil';
+
+/**
+ * `idempotencyKey`: pass one for any POST that moves money or must not happen twice.
+ * Stripe returns the first result for a repeated key instead of acting again (e.g. a retried payout).
+ */
+export async function stripe(path, { method = 'GET', body, idempotencyKey } = {}) {
   const r = await fetch(`https://api.stripe.com/v1${path}`, {
     method,
-    headers: { Authorization: `Bearer ${stripeKey()}`, ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}) },
+    headers: {
+      Authorization: `Bearer ${stripeKey()}`,
+      'Stripe-Version': API_VERSION,
+      ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: body ? encode(body) : undefined,
   });
   const j = await r.json().catch(() => ({}));

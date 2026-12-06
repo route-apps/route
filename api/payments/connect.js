@@ -14,13 +14,13 @@ export default async function handler(req, res) {
       return send(res, 200, { ready: Boolean(a.payouts_enabled && a.capabilities?.transfers === 'active'), details: Boolean(a.details_submitted) });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'GET or POST' });
-    const { account, country = 'CA', back = '#/settings' } = await readJson(req);
+    const { account, country = process.env.PLATFORM_COUNTRY || 'SG', back = '#/settings' } = await readJson(req);
     if (!Object.values(CURRENCIES).includes(country)) return send(res, 400, { error: 'Unsupported country' });
     const safeBack = /^#\/[a-z]+$/.test(back) ? back : '#/settings';
     let id = account;
     // Hosts only receive transfers from RŌUTE, so they need the transfers capability. A host in another
     // country than the platform signs Stripe's recipient agreement (needed for cross-border transfers).
-    const platformCountry = process.env.PLATFORM_COUNTRY || 'CA';
+    const platformCountry = process.env.PLATFORM_COUNTRY || 'SG';
     if (!id) {
       id = (await stripe('/accounts', {
         method: 'POST',

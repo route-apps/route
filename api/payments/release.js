@@ -27,6 +27,9 @@ export default async function handler(req, res) {
       const t = await stripe('/transfers', {
         method: 'POST',
         body: { amount, currency: pi.currency, destination: to, source_transaction: pi.latest_charge, transfer_group: `event_${eventId}`, metadata: { eventId, payment: pi.id } },
+        // One payout per payment, ever: if the request is retried, or two releases run at once before
+        // `paidOut` is saved, Stripe returns the same transfer instead of paying the host twice.
+        idempotencyKey: `payout_${pi.id}`,
       });
       await stripe(`/payment_intents/${pi.id}`, { method: 'POST', body: { metadata: { paidOut: t.id } } });
       results.push({ payment: pi.id, transfer: t.id, amount, fee: net - amount });
