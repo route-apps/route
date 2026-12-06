@@ -10,6 +10,7 @@ import { MENU, PROFILE_PAGES, AccountPage, SettingsPage, HelpPage, PrivacyPage, 
 import { BizInfoPage, SubscriptionPage, BillingPage, EventRequestsPage, PromotionsPage } from './components/BizPages.jsx';
 import Connections from './components/Connections.jsx';
 import { StopCard } from './components/ui.jsx';
+import { plannerContext, prefsFor } from './community.js';
 import { planRoute, trailGeometries } from './planner.js';
 import { loadElevation } from './elevation.js';
 import { useLocation } from './location.js';
@@ -18,7 +19,7 @@ import { consumeInitialRedirect } from './integrations/oauth.js';
 import { finishConnection } from './components/Connections.jsx';
 import { CoachingPage, CoachProfilePage } from './components/Coach.jsx';
 import { CITY_LIST, DEFAULT_CITY, getCity } from './data.js';
-import { useStored } from './store.js';
+import { useStored, read } from './store.js';
 
 const TABS = [
   { id: 'coaching', label: 'Coaching', icon: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },
@@ -97,10 +98,22 @@ function Signed({ session, onUpdate, onSignOut }) {
   const planEvent = (e) => {
     const start = new Date(e.start);
     const end = city.businesses.find((b) => b.id === e.end);
-    const prefs = { ...DEFAULT_PREFS, city: city.id, activity: e.activity, distance: e.distance, mode: 'social', destType: end.type, groupSize: 6, startHour: start.getHours(), trailId: e.trail, destId: e.end, difficulty: e.level === 'Advanced' ? 'hard' : e.level === 'Beginner' ? 'easy' : 'moderate', scenery: [] };
-    const r = planRoute(prefs) ?? planRoute({ ...prefs, destId: null });
+    const prefs = { ...DEFAULT_PREFS, city: city.id, activity: e.activity, distance: e.distance, mode: end ? 'social' : 'explore', destType: end?.type ?? 'any', groupSize: 6, startHour: start.getHours(), trailId: e.trail, destId: end?.id ?? null, difficulty: null, scenery: [] };
+    const ctx = plannerContext(city.id);
+    const r = planRoute(prefs, 0, null, ctx) ?? planRoute({ ...prefs, destId: null }, 0, null, ctx);
     setRunning(false);
     setRoute(r);
+    go('discover');
+  };
+
+  // A route someone recommended in a message.
+  const planRec = (rec) => {
+    const c = getCity(rec.city);
+    if (c.id !== city.id) setCityId(c.id);
+    const p = prefsFor(rec, { ...DEFAULT_PREFS, ...read('prefs', {}) });
+    const ctx = plannerContext(c.id);
+    setRunning(false);
+    setRoute(planRoute(p, 0, null, ctx) ?? planRoute({ ...p, destId: null, mode: 'explore' }, 0, null, ctx));
     go('discover');
   };
 
@@ -173,16 +186,16 @@ function Signed({ session, onUpdate, onSignOut }) {
           </div>
           <aside className="panel">
             {running && route ? (
-              <ActiveRun key={route.id} route={route} progress={progress} setProgress={setProgress} onExit={() => morph(exitRun, 'panel')} places={city.businesses} />
+              <ActiveRun key={route.id} route={route} progress={progress} setProgress={setProgress} onExit={() => morph(exitRun, 'panel')} places={city.businesses} city={city} />
             ) : (
               <Discover city={city} route={route} setRoute={(r) => morph(() => { setRoute(r); setPicked(null); }, 'panel')} onStart={() => morph(startRun, 'panel')} />
             )}
           </aside>
         </main>
       )}
-      {tab === 'social' && <Community city={city} onPlanEvent={planEvent} session={session} />}
+      {tab === 'social' && <Community city={city} onPlanEvent={planEvent} onPlanRec={planRec} session={session} />}
       {tab === 'business' && <Business key={city.id} city={city} businessId={session.businessId} />}
-      {tab === 'you' && <You />}
+      {tab === 'you' && <You city={city} />}
       {tab === 'coaching' && <CoachingPage session={session} city={city} />}
       {tab === 'coachprofile' && <CoachProfilePage id={arg || session.coachId} city={city} session={session} />}
       {tab === 'account' && <AccountPage session={session} onUpdate={onUpdate} venue={isBiz ? venue : null} />}

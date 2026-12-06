@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { planRoute, STEEPNESS } from '../planner.js';
+import { planRoute, opensToday } from '../planner.js';
+import { BANDS, LEVELS, LEVEL_SUMMARY, PACES, levelIndex } from '../difficulty.js';
 import { locate, useLocation } from '../location.js';
 import { hav } from '../geo.js';
 import { ELEVATION_CREDIT } from '../elevation.js';
@@ -8,6 +9,8 @@ import { destTypesFor } from '../data.js';
 import { fmtKm, fmtDuration, fmtPace } from '../geo.js';
 import { useStored } from '../store.js';
 import { StopCard, Seg } from './ui.jsx';
+import { plannerContext, prefsFor, conditionsOnRoute } from '../community.js';
+import { ChallengeNudge, Favourites, RunnerPicks, RunInterests, RouteActions, RouteConditions, YourRating } from './RouteExtras.jsx';
 
 const MODES = [
   { id: 'destination', label: 'Destination', hint: 'End somewhere worth it' },
@@ -17,14 +20,20 @@ const MODES = [
 ];
 
 export const DEFAULT_PREFS = {
-  activity: 'run', distance: 7, difficulty: 'moderate', scenery: ['waterfront'],
+  activity: 'run', distance: 6, difficulty: 'moderate', pace: 'steady', scenery: ['waterfront'],
   destType: 'cafe', mode: 'destination', groupSize: 1, startHour: 9,
-  steepness: 'any', start: 'anywhere', startWithinKm: 3,
+  start: 'anywhere', startWithinKm: 3, runInterests: null, preferNew: false,
 };
 
 export default function Discover({ city, route, setRoute, onStart }) {
   const [stored, setPrefs] = useStored('prefs', DEFAULT_PREFS);
+  const [session] = useStored('session', null);
+  const profileInterests = session?.interests ?? [];
   const prefs = { ...DEFAULT_PREFS, ...stored };
+  // Your own average pace from completed routes, offered as a pace choice.
+  const [history] = useStored('history', []);
+  const done = history.filter((h) => h.activity === prefs.activity && h.distance > 0.5);
+  const myPace = done.length >= 2 ? done.reduce((n, h) => n + h.minutes, 0) / done.reduce((n, h) => n + h.distance, 0) : null;
   const loc = useLocation();
   // A location in another city can't be used to start a route here.
   const inCity = loc.pos && hav(loc.pos, city.center) < 40;
@@ -39,17 +48,51 @@ export default function Discover({ city, route, setRoute, onStart }) {
   const scenery = prefs.scenery.filter((s) => city.scenery.includes(s));
 
   const generate = (nextSeed = 0) => {
-    const p = { ...prefs, city: city.id, destType, scenery, groupSize: prefs.mode === 'social' ? Math.max(prefs.groupSize, 6) : prefs.groupSize };
+    const p = { ...prefs, myPace, city: city.id, destType, scenery, interests: prefs.runInterests ?? profileInterests, groupSize: prefs.mode === 'social' ? Math.max(prefs.groupSize, 6) : prefs.groupSize };
     const origin = wantsLoc && inCity ? loc.pos : null;
-    const r = planRoute(wantsLoc && !origin ? { ...p, start: 'anywhere' } : p, nextSeed, origin);
+    const r = planRoute(wantsLoc && !origin ? { ...p, start: 'anywhere' } : p, nextSeed, origin, plannerContext(city.id));
     setSeed(nextSeed);
     setEmpty(!r);
     setRoute(r);
   };
 
-  if (route) return <RouteDetails route={route} onBack={() => setRoute(null)} onShuffle={() => generate(seed + 1)} onStart={onStart} />;
+  // Plan straight from a favourite, a remix of one, a runner's recommendation, or a challenge.
+  const planFrom = (p, nextSeed = 0) => {
+    const ctx = plannerContext(city.id);
+    let r = planRoute(p, nextSeed, null, ctx);
+    // A recommended finish that's closed at your usual start time: start later so it's open when you arrive.
+    const dest = p.destId && city.businesses.find((b) => b.id === p.destId);
+    const opens = dest ? opensToday(dest) : null;
+    if (!r && opens != null && opens > p.startHour && opens <= 21) {
+      const startHour = Math.ceil(opens);
+      r = planRoute({ ...p, startHour }, nextSeed, null, ctx);
+      if (r) r.timeNote = `Starts at ${startHour}:00 so ${dest.name} is open when you arrive.`;
+    }
+    r ??= planRoute({ ...p, destId: null, mode: 'explore' }, nextSeed, null, ctx);
+    setSeed(nextSeed);
+    setEmpty(!r);
+    setRoute(r);
+  };
+  const base = { ...prefs, myPace, city: city.id, interests: prefs.runInterests ?? profileInterests };
+  const runFav = (f) => planFrom(prefsFor(f, base));
+  const remixFav = (f) => planFrom({ ...prefsFor(f, base), destId: null, destType: 'any', mode: 'destination', remix: { from: f.trailName + (f.destName ? ` → ${f.destName}` : ''), excludeDestId: f.destId } });
+  const planTrail = (trailId) => planFrom({ ...base, trailId, destId: null, destType: 'any', mode: prefs.mode === 'explore' ? 'explore' : 'destination', scenery: [] });
 
-  const maxKm = prefs.activity === 'ride' ? 30 : 15;
+  if (route) {
+    const again = route.prefs.trailId && !prefs.trailId ? () => planFrom(route.prefs, seed + 1) : () => generate(seed + 1);
+    return <RouteDetails route={route} city={city} session={session} onBack={() => setRoute(null)} onShuffle={again} onStart={onStart} />;
+  }
+
+  // Difficulty sets the distance range; climbing and surface can then make a route harder (shown on the route).
+  // "Over 4–8 km" means the slider starts just above the easier level's top.
+  const bandOf = (act, id) => { const i = levelIndex(id); const [a, b] = BANDS[act][i]; return [i ? a + 0.5 : a, b]; };
+  const band = bandOf(prefs.activity, prefs.difficulty);
+  const clampTo = (b, d) => Math.min(b[1], Math.max(b[0], d));
+  const setLevel = (id) => setPrefs((p) => ({ ...p, difficulty: id, distance: clampTo(bandOf(p.activity, id), p.distance) }));
+  const paces = [...PACES[prefs.activity].map((o) => ({ id: o.id, label: o.label })), ...(myPace ? [{ id: 'mine', label: 'My pace' }] : [])];
+  const paceId = paces.some((o) => o.id === prefs.pace) ? prefs.pace : 'steady';
+  const paceHint = paceId === 'mine' ? (prefs.activity === 'ride' ? `${Math.round(60 / myPace)} km/h from your past rides` : `${Math.floor(myPace)}:${String(Math.round((myPace % 1) * 60)).padStart(2, '0')}/km from your past runs`)
+    : prefs.activity === 'ride' ? `${PACES.ride.find((o) => o.id === paceId).kmh} km/h` : paceId === 'runwalk' ? '8–12 min/km, walk breaks welcome' : `${PACES.run.find((o) => o.id === paceId).lo === 7.5 ? '7:30' : PACES.run.find((o) => o.id === paceId).lo === 6.5 ? '6:30' : '5:30'}/km on flat ground`;
 
   return (
     <div className="panel-body">
@@ -60,9 +103,13 @@ export default function Discover({ city, route, setRoute, onStart }) {
         <p className="lede">Tell us how far and how you feel. We'll plan a route through the city's best stretches, ending somewhere worth arriving at.</p>
       </header>
 
+      <ChallengeNudge city={city} onPlanTrail={planTrail} />
+      <Favourites city={city} onRun={runFav} onRemix={remixFav} />
+      <RunnerPicks city={city} onTry={(r) => planFrom(prefsFor(r, base))} />
+
       <form className="planner" onSubmit={(e) => { e.preventDefault(); generate(0); }}>
         <Field label="Activity">
-          <Seg value={prefs.activity} onChange={(v) => setPrefs((p) => ({ ...p, activity: v, distance: v === 'ride' ? Math.max(p.distance, 12) : Math.min(p.distance, 15) }))}
+          <Seg value={prefs.activity} onChange={(v) => setPrefs((p) => ({ ...p, activity: v, distance: clampTo(bandOf(v, p.difficulty), v === 'ride' ? p.distance * 3 : p.distance / 3) }))}
             options={[{ id: 'run', label: 'Run' }, { id: 'ride', label: 'Ride' }]} />
         </Field>
 
@@ -77,19 +124,20 @@ export default function Discover({ city, route, setRoute, onStart }) {
           </div>
         </Field>
 
-        <Field label={`Distance · ${prefs.distance} km`}>
-          <input type="range" min={prefs.activity === 'ride' ? 5 : 2} max={maxKm} step={0.5} value={prefs.distance}
-            onChange={(e) => set('distance', Number(e.target.value))} />
-        </Field>
-
         <Field label="Difficulty">
-          <Seg value={prefs.difficulty} onChange={(v) => set('difficulty', v)}
-            options={[{ id: 'easy', label: 'Easy' }, { id: 'moderate', label: 'Moderate' }, { id: 'hard', label: 'Hard' }]} />
+          <Seg value={prefs.difficulty} onChange={setLevel} options={LEVELS.map((l) => ({ id: l.id, label: l.label }))} />
+          <p className="muted small field-hint">{LEVEL_SUMMARY[prefs.activity][levelIndex(prefs.difficulty)]}</p>
         </Field>
 
-        <Field label="Steepness">
-          <Seg value={prefs.steepness} onChange={(v) => set('steepness', v)}
-            options={[{ id: 'flat', label: `Flat (≤${STEEPNESS.flat}%)` }, { id: 'rolling', label: `Rolling (≤${STEEPNESS.rolling}%)` }, { id: 'any', label: 'Any hills' }]} />
+        <Field label={`Distance · ${prefs.distance} km`}>
+          <input type="range" min={band[0]} max={band[1]} step={0.5} value={clampTo(band, prefs.distance)}
+            onChange={(e) => set('distance', Number(e.target.value))} aria-label="Distance" />
+          <p className="muted small field-hint">{band[0]}–{band[1]} km for this level. Hills or rough ground can make a route a level harder; we’ll tell you why on the route.</p>
+        </Field>
+
+        <Field label={prefs.activity === 'ride' ? 'Your speed' : 'Your pace'}>
+          <Seg value={paceId} onChange={(v) => set('pace', v)} options={paces} />
+          <p className="muted small field-hint">{paceHint}. Used for time estimates and opening hours.</p>
         </Field>
 
         <Field label={prefs.start === 'within' ? `Start · within ${prefs.startWithinKm} km of me` : 'Start'}>
@@ -107,6 +155,12 @@ export default function Discover({ city, route, setRoute, onStart }) {
                     : null
           )}
         </Field>
+
+        <Field label="Interests for this run">
+          <RunInterests value={prefs.runInterests} profile={profileInterests} onChange={(v) => set('runInterests', v)} />
+        </Field>
+
+        <label className="toggle"><input type="checkbox" checked={prefs.preferNew} onChange={(e) => set('preferNew', e.target.checked)} /> Prefer trails and places I haven’t tried yet</label>
 
         <Field label="Scenery">
           <div className="chips">
@@ -160,20 +214,11 @@ function Field({ label, children }) {
   );
 }
 
-function RouteDetails({ route, onBack, onShuffle, onStart }) {
+function RouteDetails({ route, city, session, onBack, onShuffle, onStart }) {
   const { prefs } = route;
   const surprise = prefs.mode === 'surprise';
-  const [reports, setReports] = useStored(`reports:${route.trail.id}`, []);
-  const [reporting, setReporting] = useState(false);
-  const [note, setNote] = useState('');
-
-  const submitReport = (e) => {
-    e.preventDefault();
-    if (!note.trim()) return;
-    setReports((r) => [{ note: note.trim(), at: new Date().toISOString() }, ...r].slice(0, 10));
-    setNote('');
-    setReporting(false);
-  };
+  const [reported] = useStored('conditions', []);
+  const blocked = conditionsOnRoute(route, reported, city.id).filter((c) => c.block);
 
   return (
     <div className="panel-body">
@@ -187,25 +232,32 @@ function RouteDetails({ route, onBack, onShuffle, onStart }) {
         </header>
       ) : (
         <header className="route-head">
-          <p className="eyebrow">{route.trail.area}</p>
+          <p className="eyebrow">{route.remix ? `Remix of your favourite · ${route.remix}` : route.trail.area}</p>
           <h1>{route.dest ? <>{route.trail.name} <span className="arrow">&rarr;</span> {route.dest.name}</> : route.trail.name}</h1>
         </header>
       )}
 
       <div className="stats">
         <Stat k="Distance" v={fmtKm(route.distance)} />
-        <Stat k="Time" v={fmtDuration(route.minutes)} />
+        <Stat k="Time" v={route.time.range ? `${fmtDuration(route.time.lo)}–${fmtDuration(route.time.hi)}` : fmtDuration(route.time.lo)} />
         <Stat k={prefs.activity === 'ride' ? 'Speed' : 'Pace'} v={prefs.activity === 'ride' ? `${Math.round(60 / route.pace)} km/h` : fmtPace(route.pace)} />
-        <Stat k="Climb" v={`${route.gain} m`} />
+        <Stat k="Climb" v={`${route.gainEstimated ? '~' : '+'}${route.gain} m`} />
         {route.profile && <Stat k="Steepest" v={`${Math.abs(route.profile.maxGrade)}%`} />}
         <Stat k="Energy" v={`~${route.kcal} kcal`} />
       </div>
+
+      {blocked.length > 0 && <p className="warn">{blocked.map((c) => c.note).join(' ')} (reported {blocked.length === 1 ? 'on this route' : `${blocked.length} times on this route`})</p>}
+      {route.timeNote && <p className="loc-note">{route.timeNote}</p>}
+      {route.distanceNote && <p className="warn">{route.distanceNote} It's {fmtKm(route.distance)} instead of {fmtKm(route.prefs.distance)}.</p>}
 
       {route.toStart != null && route.origin && (
         <p className="loc-note">The start is {fmtKm(route.toStart)} from you{route.toStart > 0.05 ? ' (dotted line on the map)' : ''}.</p>
       )}
 
+      <DifficultyCard route={route} />
+
       {!surprise && route.profile && <ElevationProfile profile={route.profile} />}
+      <YourRating route={route} />
 
       <div className="actions">
         <button className="btn primary big cta" onClick={onStart}>Start {prefs.activity === 'ride' ? 'ride' : 'run'}</button>
@@ -227,7 +279,7 @@ function RouteDetails({ route, onBack, onShuffle, onStart }) {
       {!surprise && route.dest && (
         <section>
           <h3>Destination</h3>
-          <StopCard business={route.dest} role="destination" elig={route.destElig} />
+          <StopCard business={route.dest} role="destination" elig={route.destElig} isNew={route.destIsNew} />
         </section>
       )}
 
@@ -235,16 +287,18 @@ function RouteDetails({ route, onBack, onShuffle, onStart }) {
         <section>
           <h3>Along the way</h3>
           {route.stops.map((s) => (
-            <StopCard key={s.business.id} business={s.business} role="stop" at={s.at} elig={s.elig} />
+            <StopCard key={s.business.id} business={s.business} role="stop" at={s.at} elig={s.elig} isNew={s.isNew} />
           ))}
         </section>
       )}
 
+      {!surprise && <RouteActions route={route} session={session} />}
+
       <section className="card note">
         <h3>Why this route</h3>
         <p className="muted">
-          Picked from {route.considered} options on distance, scenery, difficulty and steepness. Sponsored places never move a route up the list.
-          They only appear when they pass the same checks as everyone else.
+          Picked from {route.considered} options on distance, scenery and difficulty, nudged by your interests, your ratings and reported conditions.
+          Sponsored places never move a route up the list. They only appear when they pass the same checks as everyone else.
         </p>
       </section>
 
@@ -253,21 +307,37 @@ function RouteDetails({ route, onBack, onShuffle, onStart }) {
         <ul className="safety">
           <li><b>Surface</b>{route.trail.surface}</li>
           <li><b>Lighting</b>{route.trail.lit}</li>
-          <li><b>Reports</b>{reports.length ? `${reports.length} recent community report${reports.length > 1 ? 's' : ''}` : 'No recent issues reported'}</li>
         </ul>
-        {reports.slice(0, 3).map((r) => (
-          <p key={r.at} className="report">&ldquo;{r.note}&rdquo; <span>{new Date(r.at).toLocaleDateString()}</span></p>
-        ))}
-        {reporting ? (
-          <form onSubmit={submitReport} className="report-form">
-            <input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Path flooded near the pool" maxLength={140} />
-            <button className="btn small" type="submit">Send</button>
-          </form>
-        ) : (
-          <button className="btn ghost small" onClick={() => setReporting(true)}>Report an issue on this route</button>
-        )}
       </section>
+
+      <RouteConditions route={route} city={city} />
     </div>
+  );
+}
+
+const LEVEL_CLASS = ['lvl-easy', 'lvl-medium', 'lvl-hard'];
+
+/** The level, the details that set it, and the time at your pace. */
+function DifficultyCard({ route }) {
+  const { level, time } = route;
+  const asked = route.prefs.difficulty ? LEVELS.findIndex((l) => l.id === route.prefs.difficulty) : null;
+  const t = time.range ? `${fmtDuration(time.lo)}–${fmtDuration(time.hi)}` : fmtDuration(time.lo);
+  return (
+    <section className="card difficulty">
+      <div className="diff-top">
+        <span className={`lvl ${LEVEL_CLASS[level.level]}`}>{level.label}</span>
+        <span className="diff-line">{fmtKm(route.distance)} · {t} · {route.gainEstimated ? '~' : '+'}{route.gain} m · {level.surface.label}</span>
+      </div>
+      <p className="diff-why">{level.why}</p>
+      <ul className="diff-facts">
+        {level.reasons.map((r) => (
+          <li key={r.factor} className={r.level === level.level ? 'drives' : ''}><b>{r.factor}</b><span>{r.text}</span><i className={`lvl-dot ${LEVEL_CLASS[r.level]}`} title={LEVELS[r.level].label} /></li>
+        ))}
+        <li><b>Time</b><span>{t} at {route.paceLabel}{time.range && (level.perKm >= 10 || level.surface.level > 0) ? ', with extra time for the hills and ground' : ''}</span></li>
+      </ul>
+      {asked != null && level.level !== asked && <p className="muted small">You asked for {LEVELS[asked].label.toLowerCase()}. This was the closest fit here, but it rates {level.label.toLowerCase()}.</p>}
+      {route.gainEstimated && <p className="muted small">Climbing is estimated until real elevation loads.</p>}
+    </section>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useStored } from '../store.js';
+import { INTERESTS } from '../community.js';
 
 /** Defaults for everything people can change in Settings. */
 export const DEFAULT_SETTINGS = {
@@ -107,7 +108,7 @@ export const genderText = (p) => (p.gender === 'Prefer to self-describe' ? p.gen
 export function AccountPage({ session, onUpdate, venue }) {
   const [d, setD] = useState({
     name: session.name, bio: session.bio ?? '', age: session.age ?? '', gender: session.gender ?? '', genderSelf: session.genderSelf ?? '',
-    showAge: session.showAge ?? false, showGender: session.showGender ?? false, photo: session.photo ?? null,
+    showAge: session.showAge ?? false, showGender: session.showGender ?? false, photo: session.photo ?? null, interests: session.interests ?? [],
   });
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState('');
@@ -194,6 +195,19 @@ export function AccountPage({ session, onUpdate, venue }) {
         )}
 
         {!biz && (
+          <section className="card">
+            <h3>Interests</h3>
+            <p className="muted small">What you like to pass or finish at. Routes lean toward these; you can still change them for a single run on Discover.</p>
+            <div className="chips">
+              {INTERESTS.map((i) => (
+                <button type="button" key={i.id} aria-pressed={d.interests.includes(i.id)} className={`chip ${d.interests.includes(i.id) ? 'on' : ''}`}
+                  onClick={() => set({ interests: d.interests.includes(i.id) ? d.interests.filter((x) => x !== i.id) : [...d.interests, i.id] })}>{i.label}</button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {!biz && (
           <section className="card profile-preview" aria-label="How others see you">
             <p className="eyebrow">How others see you</p>
             <div className="person">
@@ -275,7 +289,7 @@ export function SettingsPage({ session }) {
 
 const FAQ = {
   user: [
-    ['How are routes picked?', 'By fit only: distance, scenery, difficulty, steepness and how far the stop is from the path. Sponsored places never move a route up the list, and they are always labelled.'],
+    ['How are routes picked?', 'By fit only: distance, scenery, difficulty (distance, climbing and surface together) and how far the stop is from the path. Sponsored places never move a route up the list, and they are always labelled.'],
     ['Where do the places on the map come from?', 'Landmarks, viewpoints, galleries, cafés, restaurants and bars named by official tourism and park sources, placed with OpenStreetMap coordinates. Places marked "Sample partner" are made up for the demo.'],
     ['How does the audio guide work with my music?', 'Connect Spotify or Apple Music in Connected apps. When the guide speaks, your music is turned down (or paused if your device won\'t allow volume control) and comes back when the sentence ends.'],
     ['Why can\'t I connect Garmin, Apple Health or Google Fit?', 'Garmin has paused new developer access, Google Fit\'s API is shutting down, and Apple Health only works inside a native iPhone app. Strava works today.'],

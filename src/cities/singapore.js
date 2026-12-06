@@ -11,6 +11,7 @@ const TRAILS = [
     area: 'Merlion Park · Esplanade · Helix Bridge · Marina Bay Sands',
     scenery: ['waterfront', 'urban'],
     gainPerKm: 2,
+    terrain: 'smooth', // difficulty surface class: smooth | trail | rough
     surface: 'Paved promenade and bridges the whole way',
     lit: 'Well lit, busy until late',
     loop: true,
@@ -31,6 +32,7 @@ const TRAILS = [
     area: 'Boat Quay · Clarke Quay · Robertson Quay · Kim Seng',
     scenery: ['waterfront', 'urban'],
     gainPerKm: 2,
+    terrain: 'smooth', // difficulty surface class: smooth | trail | rough
     surface: 'Paved riverside walkways, some narrow shared stretches',
     lit: 'Well lit',
     loop: false,
@@ -50,6 +52,7 @@ const TRAILS = [
     area: 'Fort Road · Big Splash · Marine Cove · Bedok Jetty',
     scenery: ['beach', 'waterfront', 'park'],
     gainPerKm: 1,
+    terrain: 'smooth', // difficulty surface class: smooth | trail | rough
     surface: 'Flat paved park connector, separate cycling and jogging tracks',
     lit: 'Lit along the whole park',
     loop: false,
@@ -68,7 +71,8 @@ const TRAILS = [
     area: 'Mount Faber · Henderson Waves · Forest Walk · Kent Ridge',
     scenery: ['park', 'hills', 'rainforest'],
     gainPerKm: 20,
-    surface: 'Boardwalks, elevated walkways and steep park paths',
+    terrain: 'rough', // difficulty surface class: smooth | trail | rough
+    surface: 'Boardwalks, elevated walkways, steep park paths and long flights of stairs',
     lit: 'Lit on the bridges, dark on the forest trails after 7 pm',
     loop: false,
     pts: [
@@ -87,6 +91,7 @@ const TRAILS = [
     area: 'Hillview · Bukit Timah Station · Holland · Ghim Moh',
     scenery: ['park', 'rainforest'],
     gainPerKm: 5,
+    terrain: 'trail', // difficulty surface class: smooth | trail | rough
     surface: 'Wide gravel and compacted earth trail, muddy after rain',
     lit: 'Partly lit — bring a light after dark',
     loop: false,
@@ -105,6 +110,7 @@ const TRAILS = [
     area: 'Marina Bay · Gardens by the Bay · Tanjong Rhu · East Coast Park',
     scenery: ['waterfront', 'beach', 'park', 'urban'],
     gainPerKm: 2,
+    terrain: 'smooth', // difficulty surface class: smooth | trail | rough
     surface: 'Paved park connectors, a few short road crossings',
     lit: 'Mostly lit',
     loop: false,

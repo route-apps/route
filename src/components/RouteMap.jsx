@@ -2,12 +2,14 @@ import { useEffect } from 'react';
 import { MapContainer, TileLayer, Polyline, CircleMarker, Marker, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { slicePath, pointAt } from '../geo.js';
+import { activeConditions, conditionsOnRoute, kindOf, useConditions } from '../community.js';
 
 const pin = (cls, label) =>
   L.divIcon({ className: '', html: `<div class="pin ${cls}">${label}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
 
 const START = pin('pin-start', 'S');
 const FINISH = pin('pin-finish', '★');
+const COND = (c) => pin(`pin-cond ${c.block ? 'block' : ''}`, kindOf(c.kind).icon);
 const ME = L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [20, 20], iconAnchor: [10, 10] });
 
 function Fit({ city, route }) {
@@ -38,6 +40,9 @@ export default function RouteMap({ city, route, progress = null, surprise = fals
   const me = route && progress != null ? pointAt(route.path, route.cum, progress) : null;
   const finished = progress != null && route && progress >= route.distance - 0.01;
   const hideDest = surprise && !finished;
+  const [reported] = useConditions();
+  // Reported conditions: on this route when one is shown, otherwise everywhere in the city.
+  const conds = route ? conditionsOnRoute(route, reported, city.id) : activeConditions(reported, city.id).filter((c) => c.pos);
 
   return (
     <MapContainer center={city.center} zoom={city.zoom} className="map" zoomControl={false} attributionControl>
@@ -77,6 +82,11 @@ export default function RouteMap({ city, route, progress = null, surprise = fals
           {me && <Marker position={me} icon={ME} />}
         </>
       )}
+      {conds.map((c) => (
+        <Marker key={c.id} position={c.pos} icon={COND(c)}>
+          <Tooltip direction="top" offset={[0, -10]}>{kindOf(c.kind).label}: {c.note}{c.sample ? ' (sample)' : ''}</Tooltip>
+        </Marker>
+      ))}
       {here && !me && <Marker position={here} icon={ME}><Tooltip>You are here</Tooltip></Marker>}
     </MapContainer>
   );

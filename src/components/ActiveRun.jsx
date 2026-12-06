@@ -7,10 +7,11 @@ import { useSettings } from './Profile.jsx';
 import { buildCues, splitLine } from '../guide.js';
 import { say, stopSpeaking, canSpeak, onSpeech } from '../voice.js';
 import MusicBar from './MusicBar.jsx';
+import { RateRoute, ReportHere } from './RouteExtras.jsx';
 
 const SPEEDS = [30, 60, 120];
 
-export default function ActiveRun({ route, progress, setProgress, onExit, places = [] }) {
+export default function ActiveRun({ route, progress, setProgress, onExit, places = [], city }) {
   const { prefs } = route;
   const surprise = prefs.mode === 'surprise';
   const [running, setRunning] = useState(false);
@@ -113,7 +114,7 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
     const verified = coverage >= 0.8 && endDist < 0.05;
     const code = `RTE-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const entry = {
-      id: code, at: new Date().toISOString(), activity: prefs.activity, trail: route.trail.name,
+      id: code, at: new Date().toISOString(), activity: prefs.activity, trail: route.trail.name, trailId: route.trail.id, city: prefs.city,
       dest: route.dest?.name ?? null, destId: route.dest?.id ?? null, distance: route.distance,
       minutes: elapsed || route.minutes, gain: route.gain, kcal: route.kcal, verified, mode: prefs.mode,
     };
@@ -159,6 +160,7 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
         ) : (
           <p className="muted">Saved to your history.{route.dest ? ` ${route.dest.name} has no active offer today.` : ''}</p>
         )}
+        <RateRoute route={route} />
         <button className="btn primary big cta" onClick={onExit}>Done</button>
       </div>
     );
@@ -203,6 +205,8 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
         <label className="toggle"><input type="checkbox" checked={settings.surroundings} onChange={(e) => setSettings({ surroundings: e.target.checked })} /> Tell me about my surroundings</label>
         <MusicBar />
       </section>
+
+      {city && <ReportHere route={route} progress={progress} city={city} />}
 
       <section className="card">
         <h3>Safety</h3>
