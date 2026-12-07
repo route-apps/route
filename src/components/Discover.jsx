@@ -303,7 +303,7 @@ function RouteDetails({ route, city, session, onBack, onShuffle, onStart }) {
       <section className="card note">
         <h3>Why this route</h3>
         <p className="muted">
-          Picked from {route.considered} options on distance, scenery and difficulty, nudged by your interests, your ratings and reported conditions.{route.wishPick ? ' It ends at a place on your wishlist.' : ''}
+          Picked from {route.considered} {route.considered === 1 ? 'option' : 'options'} on distance, scenery and difficulty, nudged by your interests, your ratings and reported conditions.{route.wishPick ? ' It ends at a place on your wishlist.' : ''}{' '}
           Sponsored places never move a route up the list. They only appear when they pass the same checks as everyone else.
         </p>
       </section>
