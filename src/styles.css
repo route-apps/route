@@ -733,3 +733,24 @@ img.coach-avatar { object-fit: cover; }
 .hours-list b { display: inline-block; width: 40px; }
 .decide { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 760px) { .review-grid { grid-template-columns: 1fr; } }
+
+/* Wishlist: places saved on social media, used as destinations */
+.b-wish { background: #fbeedd; color: #8a5414; }
+.dot.wished { background: var(--card); box-shadow: inset 0 0 0 3px #d98a2b; }
+.wishlist { margin-bottom: 18px; }
+.wish-head { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.wish-head > span:last-child { font-size: 20px; color: var(--muted); }
+.wishlist > p { margin: 10px 0; }
+.wish-add { display: flex; gap: 8px; margin: 8px 0; }
+.wish-add input { flex: 1; min-width: 0; }
+.wish-list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
+.wish-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.wish-list li p { margin: 2px 0 0; }
+.wish-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.wish-actions .x { position: static; }
+
+/* Coaches & trainers directory */
+.pro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 14px; }
+.pro-card { display: block; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: inherit; text-decoration: none; }
+.pro-card:hover { border-color: var(--teal); }
+.pro-card p { margin: 4px 0 0; }

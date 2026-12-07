@@ -11,6 +11,7 @@ import { useStored } from '../store.js';
 import { StopCard, Seg } from './ui.jsx';
 import { plannerContext, prefsFor, conditionsOnRoute } from '../community.js';
 import { ChallengeNudge, Favourites, RunnerPicks, RunInterests, RouteActions, RouteConditions, YourRating } from './RouteExtras.jsx';
+import Wishlist from './Wishlist.jsx';
 
 const MODES = [
   { id: 'destination', label: 'Destination', hint: 'End somewhere worth it' },
@@ -41,14 +42,18 @@ export default function Discover({ city, route, setRoute, onStart }) {
   useEffect(() => { if (wantsLoc && !loc.pos && !loc.loading && !loc.error) locate(); }, [wantsLoc]);
   const [seed, setSeed] = useState(0);
   const [empty, setEmpty] = useState(false);
+  // A specific wishlist place to end at (set by "Route here"); "Another route" keeps it.
+  const [target, setTarget] = useState(null);
   const set = (k, v) => setPrefs((p) => ({ ...p, [k]: v }));
-  const destTypes = destTypesFor(city);
+  const hasWish = city.businesses.some((b) => b.wished);
+  const destTypes = hasWish ? [{ id: 'wishlist', label: 'My wishlist' }, ...destTypesFor(city)] : destTypesFor(city);
   // Saved choices may come from another city: fall back to options this city has.
   const destType = destTypes.some((d) => d.id === prefs.destType) ? prefs.destType : 'any';
   const scenery = prefs.scenery.filter((s) => city.scenery.includes(s));
 
-  const generate = (nextSeed = 0) => {
+  const generate = (nextSeed = 0, destId = target) => {
     const p = { ...prefs, myPace, city: city.id, destType, scenery, interests: prefs.runInterests ?? profileInterests, groupSize: prefs.mode === 'social' ? Math.max(prefs.groupSize, 6) : prefs.groupSize };
+    if (destId) Object.assign(p, { destId, mode: p.mode === 'explore' ? 'destination' : p.mode });
     const origin = wantsLoc && inCity ? loc.pos : null;
     const r = planRoute(wantsLoc && !origin ? { ...p, start: 'anywhere' } : p, nextSeed, origin, plannerContext(city.id));
     setSeed(nextSeed);
@@ -103,11 +108,12 @@ export default function Discover({ city, route, setRoute, onStart }) {
         <p className="lede">Tell us how far and how you feel. We'll plan a route through the city's best stretches, ending somewhere worth arriving at.</p>
       </header>
 
+      <Wishlist city={city} onPlan={(w) => { const id = w.placeId ?? w.id; setTarget(id); generate(0, id); }} />
       <ChallengeNudge city={city} onPlanTrail={planTrail} />
       <Favourites city={city} onRun={runFav} onRemix={remixFav} />
       <RunnerPicks city={city} onTry={(r) => planFrom(prefsFor(r, base))} />
 
-      <form className="planner" onSubmit={(e) => { e.preventDefault(); generate(0); }}>
+      <form className="planner" onSubmit={(e) => { e.preventDefault(); setTarget(null); generate(0, null); }}>
         <Field label="Activity">
           <Seg value={prefs.activity} onChange={(v) => setPrefs((p) => ({ ...p, activity: v, distance: clampTo(bandOf(v, p.difficulty), v === 'ride' ? p.distance * 3 : p.distance / 3) }))}
             options={[{ id: 'run', label: 'Run' }, { id: 'ride', label: 'Ride' }]} />
@@ -297,7 +303,7 @@ function RouteDetails({ route, city, session, onBack, onShuffle, onStart }) {
       <section className="card note">
         <h3>Why this route</h3>
         <p className="muted">
-          Picked from {route.considered} options on distance, scenery and difficulty, nudged by your interests, your ratings and reported conditions.
+          Picked from {route.considered} {route.considered === 1 ? 'option' : 'options'} on distance, scenery and difficulty, nudged by your interests, your ratings and reported conditions.{route.wishPick ? ' It ends at a place on your wishlist.' : ''}{' '}
           Sponsored places never move a route up the list. They only appear when they pass the same checks as everyone else.
         </p>
       </section>

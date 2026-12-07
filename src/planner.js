@@ -4,6 +4,7 @@ import { segmentProfile } from './elevation.js';
 import SNAPPED from './snapped.json' with { type: 'json' };
 import { interestTargets } from './community.js';
 import { classify, levelIndex, paceFor, timeRange } from './difficulty.js';
+import { withWishlist } from './wishlist.js';
 
 // Real path geometry (snapped with scripts/snap-trails.mjs); falls back to the hand-drawn waypoints.
 function geometry(t, join) {
@@ -36,6 +37,20 @@ function tracksFor(city) {
 /** Forward geometry of every trail in a city, for fetching elevation. */
 export const trailGeometries = (cityId) => tracksFor(getCity(cityId)).filter((t) => !t.reversed).map((t) => ({ id: t.trail.id, pts: t.pts }));
 
+/** How far a point is from the nearest trail in a city (km), and which trail. */
+export function nearestTrail(cityId, pos) {
+  let best = { km: Infinity, trail: null };
+  for (const tr of tracksFor(getCity(cityId))) {
+    if (tr.reversed) continue;
+    const near = nearestOnPath(tr.pts, tr.cum, pos);
+    if (near.d < best.km) best = { km: near.d, trail: tr.trail };
+  }
+  return best;
+}
+
+/** How far off a trail a destination may be (km). */
+export const REACH_KM = 0.45;
+
 /** The stretch of a path between distances a and b (km). */
 function subPath(pts, cum, a, b) {
   const out = [pointAt(pts, cum, a)];
@@ -57,6 +72,7 @@ const spansOn = (b, day) => (b.hours ? b.hours[day] ?? [] : (b.closedDays ?? [])
 const unknownHours = (b) => !b.hours && b.open == null;
 export const openOn = (b, hour, day = nowDay()) => unknownHours(b) || spansOn(b, day).some(([o, c]) => hour >= o && hour < c);
 const hoursText = (b, day = nowDay()) => {
+  if (b.wish) return 'Hours not checked: look before you go';
   if (unknownHours(b)) return b.hoursNote ?? (b.type === 'hawker' ? 'Hours vary by stall' : 'Hours vary: check before you go');
   const spans = spansOn(b, day);
   if (!spans.length) return b.hours ? 'Closed today' : `Closed ${DAYS[day]}`;
@@ -112,7 +128,8 @@ export const speedFor = (prefs) => paceFor(prefs).mid;
  * pushes a route well down the list.
  */
 export function planRoute(prefs, seed = 0, origin = null, ctx = {}) {
-  const city = getCity(prefs.city);
+  // Places you saved to your wishlist join the city's places as organic destinations.
+  const city = withWishlist(getCity(prefs.city));
   const { activity, distance, difficulty, scenery, destType, groupSize, startHour } = prefs;
   const pace = speedFor(prefs);
   // Difficulty is a target level; routes above it are pushed well down, below it a little.
@@ -167,7 +184,7 @@ export function planRoute(prefs, seed = 0, origin = null, ctx = {}) {
     }
 
     for (const b of city.businesses) {
-      if (prefs.destId ? b.id !== prefs.destId : destType !== 'any' && destType !== 'none' && b.type !== destType) continue;
+      if (prefs.destId ? b.id !== prefs.destId : destType === 'wishlist' ? !b.wished : destType !== 'any' && destType !== 'none' && b.type !== destType) continue;
       if (b.trails && !b.trails.includes(tr.trail.id)) continue; // e.g. a beach at the bottom of a cliff
       if (remix && b.id === remix.excludeDestId) continue;
       const near = nearestOnPath(tr.pts, tr.cum, b.pos);
@@ -185,8 +202,10 @@ export function planRoute(prefs, seed = 0, origin = null, ctx = {}) {
       const placeTaste = taste.places[b.id] != null ? -(taste.places[b.id] - 3) * 0.5 : 0;
       const interest = destType === 'any' && want.types.includes(b.type) ? -0.6 : 0;
       const fresh = (remix || prefs.preferNew) && seen.places.includes(b.id) ? 2 : 0;
-      const unsure = unknownHours(b) ? 0.4 : 0; // can't confirm it's open: prefer places with known hours
-      candidates.push({ tr, s0, s: near.s, len, dest: b, offKm: near.d, elig, toStart, score: t.pen + err * 6 + near.d * 2 - ratingBonus + (toStart ?? 0) * 0.3 + personal(s0, near.s) + placeTaste + interest + fresh + unsure });
+      const unsure = !b.wish && unknownHours(b) ? 0.4 : 0; // can't confirm it's open: prefer places with known hours
+      // A place you saved yourself is a mild plus, the same whether it's organic or sponsored.
+      const wishBonus = b.wished ? 0.8 : 0;
+      candidates.push({ tr, s0, s: near.s, len, dest: b, offKm: near.d, elig, toStart, score: t.pen + err * 6 + near.d * 2 - ratingBonus + (toStart ?? 0) * 0.3 + personal(s0, near.s) + placeTaste + interest + fresh + unsure - wishBonus });
     }
   }
 
@@ -287,6 +306,7 @@ function buildRoute(c, prefs, pace, considered, city, origin) {
     clues,
     group,
     considered,
+    wishPick: Boolean(dest?.wished),
     prefs,
     endPoint: path[path.length - 1],
     crowFlyKm: hav(path[0], path[path.length - 1]),

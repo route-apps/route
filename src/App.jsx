@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useWishlist, withWishlist } from './wishlist.js';
 import RouteMap from './components/RouteMap.jsx';
 import Discover, { DEFAULT_PREFS } from './components/Discover.jsx';
 import Entry, { Mark } from './components/Entry.jsx';
@@ -75,6 +76,9 @@ function Signed({ session, onUpdate, onSignOut }) {
   const [storedCity, setCityId] = useStored('city', DEFAULT_CITY);
   // A business account always sees its own venue's city.
   const city = getCity(isBiz ? session.city : storedCity);
+  // Runners' and riders' own wishlist places show on the map and can end a route.
+  const [wishlist] = useWishlist();
+  const planCity = useMemo(() => (isBiz ? city : withWishlist(city, wishlist)), [city, wishlist, isBiz]);
   const [menu, setMenu] = useState(false);
   const venue = isBiz ? city.businesses.find((b) => b.id === session.businessId) : null;
   const geo = useLocation();
@@ -186,7 +190,7 @@ function Signed({ session, onUpdate, onSignOut }) {
       {tab === 'discover' && (
         <main className="split">
           <div className="map-wrap">
-            <RouteMap city={city} route={route} progress={running ? progress : null} surprise={surprise} revealKm={revealKm} onPick={setPicked} here={geo.pos} />
+            <RouteMap city={planCity} route={route} progress={running ? progress : null} surprise={surprise} revealKm={revealKm} onPick={setPicked} here={geo.pos} />
             {!route && picked && (
               <div className="map-card">
                 <button className="x" onClick={() => setPicked(null)} aria-label="Close">&times;</button>
@@ -194,16 +198,16 @@ function Signed({ session, onUpdate, onSignOut }) {
               </div>
             )}
             {!route && (
-              <div className="legend"><span><i className="dot organic" />Organic</span><span><i className="dot sponsored" />Sponsored partner</span></div>
+              <div className="legend"><span><i className="dot organic" />Organic</span><span><i className="dot sponsored" />Sponsored partner</span>{planCity.businesses.some((b) => b.wished) && <span><i className="dot wished" />Your wishlist</span>}</div>
             )}
           </div>
           <aside className="panel">
             {/* Its own boundary: if the run screen is still loading, only the panel waits, and the map stays mounted. */}
             <Suspense fallback={<p className="muted">Loading…</p>}>
             {running && route ? (
-              <ActiveRun key={route.id} route={route} progress={progress} setProgress={setProgress} onExit={() => morph(exitRun, 'panel')} places={city.businesses} city={city} />
+              <ActiveRun key={route.id} route={route} progress={progress} setProgress={setProgress} onExit={() => morph(exitRun, 'panel')} places={planCity.businesses} city={city} />
             ) : (
-              <Discover city={city} route={route} setRoute={(r) => morph(() => { setRoute(r); setPicked(null); }, 'panel')} onStart={() => morph(startRun, 'panel')} />
+              <Discover city={planCity} route={route} setRoute={(r) => morph(() => { setRoute(r); setPicked(null); }, 'panel')} onStart={() => morph(startRun, 'panel')} />
             )}
             </Suspense>
           </aside>

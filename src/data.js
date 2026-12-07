@@ -17,7 +17,7 @@ export const getCity = (id) => {
 /** The city a site address belongs to (e.g. route-sg.vercel.app → singapore), or null. */
 export const cityForHost = (hostname) => CITY_LIST.find((c) => hostname.split('.')[0] === c.host)?.id ?? null;
 
-export const TYPE_LABELS = { cafe: 'Café', hawker: 'Hawker centre', bakery: 'Bakery', restaurant: 'Restaurant', bar: 'Bar', market: 'Market', gallery: 'Gallery or museum', viewpoint: 'Viewpoint or beach', landmark: 'Landmark', icecream: 'Ice cream', park: 'Park or garden', activity: 'Activity' };
+export const TYPE_LABELS = { cafe: 'Café', hawker: 'Hawker centre', bakery: 'Bakery', restaurant: 'Restaurant', bar: 'Bar', market: 'Market', gallery: 'Gallery or museum', viewpoint: 'Viewpoint or beach', landmark: 'Landmark', icecream: 'Ice cream', park: 'Park or garden', activity: 'Activity', saved: 'Saved place' };
 
 /** "End at" choices for a city, always ending with "Anywhere good". */
 export const destTypesFor = (city) => [...city.destTypes.map((id) => ({ id, label: TYPE_LABELS[id] })), { id: 'any', label: 'Anywhere good' }];
