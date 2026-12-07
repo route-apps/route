@@ -22,6 +22,11 @@ function Fit({ city, route }) {
     const t = setTimeout(() => map.invalidateSize(), 200);
     return () => clearTimeout(t);
   });
+  // Leaving the page mid-zoom (e.g. right after planning a route) removes the map while Leaflet's
+  // 250 ms zoom-end timer is still pending; that timer then reads the removed panes and throws
+  // "_leaflet_pos". Marking the zoom finished makes that late timer return early. (By the time this
+  // runs react-leaflet has already called map.remove(), so nothing else may touch the map here.)
+  useEffect(() => () => { map._animatingZoom = false; }, [map]);
   return null;
 }
 
