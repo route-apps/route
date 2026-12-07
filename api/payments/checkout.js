@@ -28,6 +28,9 @@ export default async function handler(req, res) {
         cancel_url: `${origin}/?checkout=cancelled#/social`,
         metadata,
         payment_intent_data: { metadata, transfer_group: `event_${eventId}` },
+        // Managed Payments (on by default for new accounts) refuses Connect transfer groups; hosts are paid
+        // by transfer after the event, so these sessions opt out of it.
+        managed_payments: { enabled: false },
       },
     });
     return send(res, 200, { url: session.url, id: session.id });

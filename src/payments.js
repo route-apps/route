@@ -36,7 +36,7 @@ export async function setupPayouts(cityId, back, owner) {
   const r = await fetch('/api/payments/connect', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ account: acct?.account, country: countryFor(cityId), back }),
+    body: JSON.stringify({ account: acct?.account, country: countryFor(cityId), email: read('session', {}).email, back }),
   }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) : {};
   if (!r || !r.ok || !j.url) throw new Error(j.error || 'Payouts aren\'t set up on this site yet.');
