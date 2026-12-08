@@ -5,7 +5,8 @@ import { CITY_LIST, TYPE_LABELS, getCity } from '../data.js';
 import { trailGeometries } from '../planner.js';
 import { nearestOnPath, cumulative } from '../geo.js';
 import { morph } from '../motion.js';
-import { PROOF, STATUS, submitApplication, useApplications } from '../applications.js';
+import { PROOF, STATUS, submitApplication, useApplications, sendMyApplication } from '../applications.js';
+import { hasBackend, signUp } from '../backend.js';
 import { PLANS } from './Business.jsx';
 import { PHONE } from '../account.js';
 
@@ -52,18 +53,25 @@ export function PinMap({ cityId, pos, onPick }) {
 
 const blankHours = () => DAYS.map(() => ({ open: true, from: '08:00', to: '17:00' }));
 
-export default function BizApply({ onBack, existing }) {
+/**
+ * The business application. With the backend set up, applying also creates the applicant's
+ * RŌUTE account (or uses the one they signed in with), and the application goes to staff in Supabase.
+ */
+export default function BizApply({ onBack, existing, account = null, onAccount = () => {} }) {
   const [apps, setApps] = useApplications();
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
   const [finding, setFinding] = useState(false);
   const [done, setDone] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [pw, setPw] = useState({ password: '', confirm: '' });
+  const needsPassword = hasBackend && !account && !existing;
   const [d, setD] = useState(() => existing ? {
     ...existing, hoursForm: existing.hours.map((s) => (s.length ? { open: true, from: toTime(s[0][0]), to: toTime(s[0][1]) } : { open: false, from: '08:00', to: '17:00' })), terms: false,
   } : {
     name: '', type: 'cafe', city: CITY_LIST[0].id, address: '', website: '', phone: '', description: '', price: '',
     pos: null, hoursForm: blankHours(), capacity: '', bike: false, washroom: false, water: false, plan: 'listing',
-    contact: { name: '', role: 'Owner', email: '', phone: '' }, proof: { method: 'domain', licence: '', file: null }, terms: false,
+    contact: { name: account?.name ?? '', role: 'Owner', email: account?.email ?? '', phone: '' }, proof: { method: 'domain', licence: '', file: null }, terms: false,
   });
   const set = (patch) => { setD({ ...d, ...patch }); setError(''); };
   const setC = (patch) => set({ contact: { ...d.contact, ...patch } });
@@ -107,14 +115,19 @@ export default function BizApply({ onBack, existing }) {
       if (d.proof.method === 'domain' && !d.website.trim()) return 'Add your website on step 1, or choose another kind of proof.';
       if (d.proof.method === 'licence' && d.proof.licence.trim().length < 5) return 'Add your business licence number.';
       if (d.proof.method === 'document' && !d.proof.file) return 'Choose a document to upload.';
+      if (needsPassword) {
+        if (pw.password.length < 8 || !/[A-Za-z]/.test(pw.password) || !/[0-9]/.test(pw.password)) return 'Choose a password of at least 8 characters with a letter and a number.';
+        if (pw.password !== pw.confirm) return 'The passwords don’t match.';
+      }
       if (!d.terms) return 'Please confirm you can act for this business and agree to the partner terms.';
-      if (!existing && apps.some((a) => a.contact.email === d.contact.email.trim().toLowerCase())) return 'There’s already an application for this email. Sign in with it to see its status.';
+      if (!hasBackend && !existing && apps.some((a) => a.contact.email === d.contact.email.trim().toLowerCase())) return 'There’s already an application for this email. Sign in with it to see its status.';
     }
     return '';
   };
 
-  const next = (e) => {
+  const next = async (e) => {
     e.preventDefault();
+    if (busy) return;
     const err = check(step);
     if (err) return setError(err);
     if (step < STEPS.length - 1) return morph(() => { setStep(step + 1); setError(''); }, 'panel');
@@ -122,6 +135,22 @@ export default function BizApply({ onBack, existing }) {
     // Hours past midnight (e.g. 17:00–01:00) run into the next day.
     const hours = hoursForm.map((x) => { if (!x.open) return []; const o = fromTime(x.from); let c = fromTime(x.to); if (c <= o) c += 24; return [[o, c]]; });
     const app = { ...rest, hours, name: d.name.trim(), capacity: d.capacity === '' ? null : Number(d.capacity), contact: { ...d.contact, email: d.contact.email.trim().toLowerCase() } };
+    if (hasBackend) {
+      setBusy(true);
+      try {
+        if (!account && !existing) {
+          const r = await signUp({ role: 'user', email: app.contact.email, name: app.contact.name.trim(), city: app.city }, pw.password);
+          if (r.confirm) throw new Error(`We sent a link to ${app.contact.email}. Open it, then sign in on the Business tab to finish your application.`);
+          onAccount(r.session);
+        }
+        const saved = await sendMyApplication(app, existing?.id);
+        setBusy(false);
+        return morph(() => setDone(saved), 'panel');
+      } catch (err) {
+        setBusy(false);
+        return setError(err.message);
+      }
+    }
     const list = submitApplication(apps, app);
     setApps(list);
     morph(() => setDone(list.find((a) => a.contact.email === app.contact.email)), 'panel');
@@ -216,9 +245,19 @@ export default function BizApply({ onBack, existing }) {
             <label className="field"><span className="field-label">Your role</span>
               <select value={d.contact.role} onChange={(e) => setC({ role: e.target.value })}>{['Owner', 'Manager', 'Marketing', 'Staff'].map((r) => <option key={r}>{r}</option>)}</select>
             </label>
-            <label className="field"><span className="field-label">Work email</span><input type="email" autoComplete="email" value={d.contact.email} disabled={!!existing} onChange={(e) => setC({ email: e.target.value })} /></label>
+            <label className="field"><span className="field-label">Work email</span><input type="email" autoComplete="email" value={d.contact.email} disabled={!!existing || !!account} onChange={(e) => setC({ email: e.target.value })} /></label>
             <label className="field"><span className="field-label">Phone</span><input type="tel" autoComplete="tel" value={d.contact.phone} onChange={(e) => setC({ phone: e.target.value })} /></label>
           </div>
+          {needsPassword && (
+            <>
+              <p className="muted small">This also creates your RŌUTE business login, with the work email above.</p>
+              <div className="grid2">
+                <label className="field"><span className="field-label">Password</span><input type="password" autoComplete="new-password" value={pw.password} onChange={(e) => { setPw({ ...pw, password: e.target.value }); setError(''); }} placeholder="8+ characters" /></label>
+                <label className="field"><span className="field-label">Confirm password</span><input type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => { setPw({ ...pw, confirm: e.target.value }); setError(''); }} /></label>
+              </div>
+            </>
+          )}
+          {account && !existing && <p className="muted small">Applying as {account.email}. You’ll sign in with this account once you’re approved.</p>}
           <fieldset className="field-group">
             <legend className="field-label">How can we confirm you run this business?</legend>
             {PROOF.map((p) => (
@@ -230,14 +269,14 @@ export default function BizApply({ onBack, existing }) {
                 <input type="file" accept="image/*,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setP({ file: { name: f.name, size: f.size } }); }} />
               </label>
             )}
-            {d.proof.method === 'document' && <p className="muted small">Prototype: only the file name is kept on this device.</p>}
+            {d.proof.method === 'document' && <p className="muted small">For now only the file name is sent. We’ll email you if we need to see the document.</p>}
           </fieldset>
           <label className="toggle"><input type="checkbox" checked={d.terms} onChange={(e) => set({ terms: e.target.checked })} /> I can act for this business, and I agree to the partner terms. RŌUTE may contact me to verify these details.</label>
         </>
       )}
 
       {error && <p className="warn" role="alert">{error}</p>}
-      <button type="submit" className="btn primary big">{step < STEPS.length - 1 ? 'Continue' : existing ? 'Resubmit application' : 'Submit application'}</button>
+      <button type="submit" className="btn primary big" disabled={busy}>{step < STEPS.length - 1 ? 'Continue' : busy ? 'Sending…' : existing ? 'Resubmit application' : 'Submit application'}</button>
     </form>
   );
 }
@@ -256,7 +295,7 @@ export function ApplicationStatus({ app, onBack, onEdit }) {
       {app.status === 'rejected' && <p>We couldn’t approve this application{app.note ? `: ${app.note}` : '.'} You can update it and resubmit.</p>}
       <ol className="timeline">{app.history.map((h, i) => <li key={i}><span className="muted small">{new Date(h.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span> {h.what}</li>)}</ol>
       {(app.status === 'info' || app.status === 'rejected') && onEdit && <button type="button" className="btn primary" onClick={onEdit}>Update and resubmit</button>}
-      <p className="muted small entry-note">Prototype: applications and reviews are kept on this device.</p>
+      {!hasBackend && <p className="muted small entry-note">Prototype: applications and reviews are kept on this device.</p>}
     </div>
   );
 }

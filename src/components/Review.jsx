@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { TYPE_LABELS, getCity } from '../data.js';
 import { fmtH } from '../planner.js';
-import { STATUS, autoChecks, decide, useApplications, submitApplication } from '../applications.js';
+import { STATUS, autoChecks, decide, useApplications, submitApplication, fetchAllApplications, decideOnServer } from '../applications.js';
+import { hasBackend } from '../backend.js';
 import { PinMap, nearestRoute } from './BizApply.jsx';
 import { morph } from '../motion.js';
 import { PLANS } from './Business.jsx';
@@ -27,15 +28,39 @@ const SAMPLE_APPS = [
   },
 ];
 
+/** Applications from Supabase, for staff. Same shape as the on-device list. */
+function useServerApplications() {
+  const [apps, setApps] = useState([]);
+  const [state, setState] = useState('loading'); // loading | ready | error
+  const load = () => fetchAllApplications().then((a) => { setApps(a); setState('ready'); }).catch(() => setState('error'));
+  useEffect(() => { load(); }, []);
+  return { apps, state, reload: load, replace: (a) => setApps((list) => list.map((x) => (x.id === a.id ? a : x))) };
+}
+
 export default function Review() {
+  return hasBackend ? <ServerReview /> : <LocalReview />;
+}
+
+function ServerReview() {
+  const { apps, state, reload, replace } = useServerApplications();
+  // Decisions go to the server; the returned row replaces the one on screen.
+  const onDecide = async (app, status, note, pos) => replace(await decideOnServer(app, status, note, pos));
+  return <ReviewPage apps={apps} onDecide={onDecide} state={state} onReload={reload} />;
+}
+
+function LocalReview() {
   const [apps, setApps] = useApplications();
+  const onDecide = async (app, status, note, pos) => setApps(decide(apps, app.id, status, note, pos));
+  const loadSamples = () => setApps(SAMPLE_APPS.reduce((list, a) => submitApplication(list, a), apps));
+  return <ReviewPage apps={apps} onDecide={onDecide} onSamples={loadSamples} state="ready" />;
+}
+
+function ReviewPage({ apps, onDecide, onSamples, onReload, state }) {
   const [filter, setFilter] = useState('pending');
   const [openId, setOpenId] = useState(null);
   const shown = apps.filter((a) => filter === 'all' || a.status === filter);
   const count = (s) => apps.filter((a) => a.status === s).length;
   const open = apps.find((a) => a.id === openId);
-
-  const loadSamples = () => setApps(SAMPLE_APPS.reduce((list, a) => submitApplication(list, a), apps));
 
   return (
     <div className="page review">
@@ -50,10 +75,12 @@ export default function Review() {
 
       <div className="review-grid">
         <section className="review-list">
-          {!shown.length && (
+          {state === 'loading' && <div className="card"><p className="muted">Loading applications…</p></div>}
+          {state === 'error' && <div className="card"><p className="warn">Couldn’t load applications.</p><button type="button" className="btn small" onClick={onReload}>Try again</button></div>}
+          {state === 'ready' && !shown.length && (
             <div className="card">
               <p className="muted">Nothing here.</p>
-              {!apps.length && <button type="button" className="btn small" onClick={loadSamples}>Load sample applications</button>}
+              {!apps.length && onSamples && <button type="button" className="btn small" onClick={onSamples}>Load sample applications</button>}
             </div>
           )}
           {shown.map((a) => (
@@ -63,24 +90,29 @@ export default function Review() {
             </button>
           ))}
         </section>
-        <section className="review-detail">{open ? <Detail key={open.id} app={open} apps={apps} setApps={setApps} /> : <p className="muted card">Choose an application to review.</p>}</section>
+        <section className="review-detail">{open ? <Detail key={`${open.id}-${open.status}`} app={open} onDecide={onDecide} /> : <p className="muted card">Choose an application to review.</p>}</section>
       </div>
     </div>
   );
 }
 
-function Detail({ app, apps, setApps }) {
+function Detail({ app, onDecide }) {
   const [pos, setPos] = useState(app.pos);
   const [note, setNote] = useState('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async (status, text) => {
+    setBusy(true);
+    setErr('');
+    try { await onDecide(app, status, text, pos); setNote(''); } catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
   const checks = autoChecks({ ...app, pos });
   const near = pos ? nearestRoute(app.city, pos) : null;
   const act = (status) => {
     if (status === 'approved' && !pos) return setErr('Place the venue on the map before approving.');
     if (status !== 'approved' && !note.trim()) return setErr(status === 'info' ? 'Say what the business needs to send.' : 'Give a reason so the business knows what to fix.');
-    setErr('');
-    setApps(decide(apps, app.id, status, note.trim(), pos));
-    setNote('');
+    send(status, note.trim());
   };
 
   return (
@@ -121,15 +153,16 @@ function Detail({ app, apps, setApps }) {
           </label>
           {err && <p className="warn">{err}</p>}
           <div className="ra-row">
-            <button type="button" className="btn primary" onClick={() => act('approved')}>Approve and publish</button>
-            <button type="button" className="btn" onClick={() => act('info')}>Ask for more info</button>
-            <button type="button" className="btn ghost" onClick={() => act('rejected')}>Decline</button>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => act('approved')}>Approve and publish</button>
+            <button type="button" className="btn" disabled={busy} onClick={() => act('info')}>Ask for more info</button>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => act('rejected')}>Decline</button>
           </div>
         </div>
       ) : (
         <div className="decide">
           <p className="ok-note small">Live on the map{app.venueId ? ` as “${app.name}”` : ''}. The business can sign in with {app.contact.email}.</p>
-          <button type="button" className="btn ghost small" onClick={() => { if (!note.trim()) { setNote('Listing paused for review'); } setApps(decide(apps, app.id, 'info', note.trim() || 'Listing paused for review', pos)); }}>Take off the map</button>
+          {err && <p className="warn">{err}</p>}
+          <button type="button" className="btn ghost small" disabled={busy} onClick={() => send('info', note.trim() || 'Listing paused for review')}>Take off the map</button>
         </div>
       )}
     </div>
