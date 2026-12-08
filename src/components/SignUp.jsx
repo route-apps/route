@@ -5,6 +5,7 @@ import { write } from '../store.js';
 import { INTERESTS } from '../community.js';
 import { PACES, BANDS } from '../difficulty.js';
 import { GENDERS, MIN_AGE, FREQUENCIES, EXPERIENCE, GOALS, TIMES, DISTANCES } from '../account.js';
+import { hasBackend, signUp } from '../backend.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^\+?[0-9 ()-]{7,20}$/;
@@ -22,12 +23,14 @@ const ageFrom = (dob) => {
 const coachIdFrom = (email) => email.split('@')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30) || 'coach';
 
 /**
- * New account, in four short steps. Prototype: there is no server yet, so the account
- * lives on this device and the password is checked but never stored.
+ * New account, in four short steps. With the backend set up the account is created in Supabase;
+ * without it (local development) the account lives on this device and the password isn't stored.
  */
 export default function SignUp({ onCreate, onBack }) {
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState('');
   const [d, setD] = useState({
     role: 'user', name: '', email: '', password: '', confirm: '', phone: '', city: CITY_LIST[0].id,
     dob: '', gender: '', genderSelf: '', showAge: false, showGender: false,
@@ -73,26 +76,50 @@ export default function SignUp({ onCreate, onBack }) {
     finish();
   };
 
-  const finish = () => {
+  const finish = async () => {
     const email = d.email.trim().toLowerCase();
     const act = d.activity === 'ride' ? 'ride' : 'run';
     const band = BANDS[act][['easy', 'moderate', 'hard'].indexOf(d.distance)];
-    // Start the planner with what they told us.
-    write('prefs', { activity: act, difficulty: d.distance, distance: (band[0] + band[1]) / 2, pace: act === 'run' ? d.pace : 'steady', runInterests: null });
-    write('city', d.city);
-    onCreate({
+    const account = {
       role: d.role, email, name: d.name.trim(), phone: d.phone.trim() || null, city: d.city,
       dob: d.dob, age: ageFrom(d.dob), gender: d.gender, genderSelf: d.genderSelf.trim(), showAge: d.showAge, showGender: d.showGender,
       interests: d.interests,
       running: { activity: d.activity, frequency: d.frequency, distance: d.distance, pace: d.pace, experience: d.experience, goals: d.goals, times: d.times },
       emergency: d.emergencyName.trim() ? { name: d.emergencyName.trim(), phone: d.emergencyPhone.trim() } : null,
       contactPrefs: { email: d.emailUpdates, sms: d.smsReminders && !!d.phone.trim() },
-      ...(d.role === 'coach' ? { coachId: coachIdFrom(email) } : {}),
+      ...(d.role === 'coach' && !hasBackend ? { coachId: coachIdFrom(email) } : {}),
       newAccount: true,
-    });
+    };
+    let session = account;
+    if (hasBackend) {
+      setBusy(true);
+      try {
+        const r = await signUp(account, d.password);
+        if (r.confirm) { setBusy(false); return setSentTo(email); }
+        session = { ...r.session, newAccount: true };
+      } catch (err) {
+        setBusy(false);
+        return setError(err.message);
+      }
+    }
+    // Start the planner with what they told us.
+    write('prefs', { activity: act, difficulty: d.distance, distance: (band[0] + band[1]) / 2, pace: act === 'run' ? d.pace : 'steady', runInterests: null });
+    write('city', d.city);
+    onCreate(session);
   };
 
   const verb = d.activity === 'ride' ? 'ride' : 'run';
+
+  if (sentTo) {
+    return (
+      <div className="entry-card signup">
+        <h2>Check your email</h2>
+        <p>We sent a link to <b>{sentTo}</b>. Open it on this device to finish creating your account, then you’re in.</p>
+        <p className="muted small">No email after a few minutes? Check your spam folder.</p>
+        <button type="button" className="btn" onClick={onBack}>&larr; Back to sign in</button>
+      </div>
+    );
+  }
 
   return (
     <form className="entry-card signup" onSubmit={next} noValidate>
@@ -193,8 +220,8 @@ export default function SignUp({ onCreate, onBack }) {
       )}
 
       {error && <p className="warn" role="alert">{error}</p>}
-      <button type="submit" className="btn primary big">{step < STEPS.length - 1 ? 'Continue' : 'Create account'}</button>
-      <p className="muted small entry-note">Prototype: accounts are kept on this device and your password isn’t stored.</p>
+      <button type="submit" className="btn primary big" disabled={busy}>{step < STEPS.length - 1 ? 'Continue' : busy ? 'Creating your account…' : 'Create account'}</button>
+      {!hasBackend && <p className="muted small entry-note">Prototype: accounts are kept on this device and your password isn’t stored.</p>}
     </form>
   );
 }

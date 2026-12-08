@@ -13,6 +13,7 @@ import { morph } from './motion.js';
 import { consumeInitialRedirect } from './integrations/oauth.js';
 import { CITY_LIST, DEFAULT_CITY, getCity } from './data.js';
 import { useStored, read } from './store.js';
+import { hasBackend, currentSession, onSignedOut, saveProfile, signOut } from './backend.js';
 
 // Pages other than Discover load the first time they're opened, so the first screen arrives sooner.
 const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
@@ -57,10 +58,32 @@ function readHash() {
 
 export default function App() {
   const [session, setSession] = useStored('session', null);
+  // With real accounts, the stored session is only a copy: check it against Supabase on load,
+  // and drop it if the sign-in ended. Demo sessions (no uid) stay on this device as before.
+  useEffect(() => {
+    if (!hasBackend) return undefined;
+    let off = () => {};
+    let live = true;
+    currentSession()
+      .then((s) => { if (!live) return; if (s) setSession(s); else if (read('session', null)?.uid) setSession(null); })
+      .catch(() => { /* offline: keep the stored copy until we can check */ });
+    onSignedOut(() => { if (read('session', null)?.uid) setSession(null); }).then((u) => { if (live) off = u; else u(); });
+    return () => { live = false; off(); };
+  }, []);
+
   if (!session || !ACCESS[session.role]) {
-    return <Entry onSignIn={(s) => morph(() => { setSession({ ...s, since: new Date().toISOString() }); location.hash = `/${ACCESS[s.role][0]}`; window.scrollTo(0, 0); }, 'page')} />;
+    return <Entry onSignIn={(s) => morph(() => { setSession({ since: new Date().toISOString(), ...s }); location.hash = `/${ACCESS[s.role][0]}`; window.scrollTo(0, 0); }, 'page')} />;
   }
-  return <Signed session={session} onUpdate={(patch) => setSession({ ...session, ...patch })} onSignOut={() => morph(() => { setSession(null); location.hash = ''; }, 'page')} />;
+  const update = (patch) => {
+    const next = { ...session, ...patch };
+    setSession(next);
+    if (next.uid) saveProfile(next).catch((e) => console.warn('Profile not saved', e));
+  };
+  const out = () => {
+    if (session.uid) signOut().catch(() => {});
+    morph(() => { setSession(null); location.hash = ''; }, 'page');
+  };
+  return <Signed session={session} onUpdate={update} onSignOut={out} />;
 }
 
 function Signed({ session, onUpdate, onSignOut }) {
@@ -223,7 +246,7 @@ function Signed({ session, onUpdate, onSignOut }) {
       {tab === 'settings' && <SettingsPage session={session} />}
       {tab === 'connections' && <Connections />}
       {tab === 'help' && <HelpPage session={session} />}
-      {tab === 'privacy' && <PrivacyPage onClearData={() => { Object.keys(localStorage).filter((k) => k.startsWith('detour:')).forEach((k) => localStorage.removeItem(k)); location.hash = ''; location.reload(); }} />}
+      {tab === 'privacy' && <PrivacyPage onClearData={async () => { await signOut().catch(() => {}); Object.keys(localStorage).filter((k) => k.startsWith('detour:')).forEach((k) => localStorage.removeItem(k)); location.hash = ''; location.reload(); }} />}
       {tab === 'bizinfo' && venue && <BizInfoPage key={venue.id} venue={venue} />}
       {tab === 'subscription' && venue && <SubscriptionPage venue={venue} currency={city.currency} city={city} />}
       {tab === 'billing' && venue && <BillingPage venue={venue} currency={city.currency} city={city} />}

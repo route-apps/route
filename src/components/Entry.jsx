@@ -6,6 +6,7 @@ const SignUp = lazy(() => import('./SignUp.jsx'));
 const BizApply = lazy(() => import('./BizApply.jsx'));
 const ApplicationStatus = lazy(() => import('./BizApply.jsx').then((m) => ({ default: m.ApplicationStatus })));
 import { appForEmail } from '../applications.js';
+import { hasBackend, signIn, signOut } from '../backend.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -37,6 +38,7 @@ export default function Entry({ onSignIn }) {
   const [error, setError] = useState('');
   const [mode, setMode] = useState('signin'); // signin | signup | apply | status | staff
   const [app, setApp] = useState(null);
+  const [busy, setBusy] = useState(false);
   const go = (m) => morph(() => { setMode(m); setError(''); }, 'panel');
 
   const pick = (r) => r !== role && morph(() => { setRole(r); setError(''); }, 'seg');
@@ -46,6 +48,15 @@ export default function Entry({ onSignIn }) {
     const mail = email.trim().toLowerCase();
     if (!EMAIL.test(mail)) return setError('Enter a valid email address.');
     if (password.length < 6) return setError('Password must be at least 6 characters.');
+    // Runners and coaches have real accounts once the backend is set up. Businesses still use
+    // the prototype sign-in until their applications move to the server too.
+    if (hasBackend && role !== 'business') {
+      setBusy(true);
+      signIn(mail, password)
+        .then((s) => onSignIn(s))
+        .catch((err) => { setError(err.message); setBusy(false); });
+      return;
+    }
     if (role === 'business') {
       // A venue that applied: approved ones sign in, others see where their application is.
       const a = appForEmail(mail);
@@ -95,6 +106,7 @@ export default function Entry({ onSignIn }) {
         {mode === 'signup' ? <SignUp onCreate={onSignIn} onBack={() => go('signin')} />
           : mode === 'apply' ? <BizApply key={app?.id ?? 'new'} existing={app} onBack={() => { setApp(null); go('signin'); }} />
           : mode === 'status' && app ? <ApplicationStatus app={app} onBack={() => { setApp(null); go('signin'); }} onEdit={() => go('apply')} />
+          : mode === 'staff' && hasBackend ? <StaffSignIn onSignIn={onSignIn} onBack={() => go('signin')} />
           : mode === 'staff' ? (
             <div className="entry-card">
               <button type="button" className="back" onClick={() => go('signin')}>&larr; Back to sign in</button>
@@ -143,18 +155,58 @@ export default function Entry({ onSignIn }) {
 
           {error && <p className="warn" role="alert">{error}</p>}
 
-          <button type="submit" className="btn primary big">{role === 'business' ? 'Sign in to the dashboard' : role === 'coach' ? 'Sign in as a coach' : 'Sign in'}</button>
+          <button type="submit" className="btn primary big" disabled={busy}>{busy ? 'Signing in…' : role === 'business' ? 'Sign in to the dashboard' : role === 'coach' ? 'Sign in as a coach' : 'Sign in'}</button>
           {role !== 'business' ? (
             <p className="entry-new">New to RŌUTE? <button type="button" className="btn" onClick={() => morph(() => { setMode('signup'); setError(''); }, 'panel')}>Create a new account</button></p>
           ) : (
             <p className="entry-new">Not on RŌUTE yet? <button type="button" className="btn" onClick={() => { setApp(null); go('apply'); }}>List your business</button><span className="muted small">Already applied? Sign in with the email you applied with to see your status.</span></p>
           )}
           <button type="button" className="btn ghost" onClick={demo}>{role === 'business' ? 'Try the demo business' : role === 'coach' ? 'Try the demo coach' : 'Try the demo account'}</button>
-          <p className="muted small entry-note">Prototype: there are no real accounts yet. Any email and a 6+ character password signs you in on this device. <button type="button" className="linkish" onClick={() => go('staff')}>RŌUTE staff</button></p>
+          <p className="muted small entry-note">{hasBackend
+            ? role === 'business' ? 'Business sign-in is still a demo: any email and a 6+ character password opens a sample venue.' : 'Demo accounts stay on this device and aren’t saved anywhere.'
+            : 'Prototype: there are no real accounts yet. Any email and a 6+ character password signs you in on this device.'} <button type="button" className="linkish" onClick={() => go('staff')}>RŌUTE staff</button></p>
         </form>
         )}
         </Suspense>
       </section>
     </main>
+  );
+}
+
+/** Staff sign-in: a real account whose profile has the staff role (set by hand in Supabase). */
+function StaffSignIn({ onSignIn, onBack }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    const mail = email.trim().toLowerCase();
+    if (!EMAIL.test(mail)) return setError('Enter a valid email address.');
+    if (!password) return setError('Enter your password.');
+    setBusy(true);
+    setError('');
+    try {
+      const s = await signIn(mail, password);
+      if (s.role !== 'admin') {
+        await signOut();
+        throw new Error('This account isn’t RŌUTE staff.');
+      }
+      onSignIn(s);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="entry-card" onSubmit={submit} noValidate>
+      <button type="button" className="back" onClick={onBack}>&larr; Back to sign in</button>
+      <h2>RŌUTE staff</h2>
+      <p className="muted">Review business applications and approve venues for the map.</p>
+      <label className="field"><span className="field-label">Staff email</span><input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label className="field"><span className="field-label">Password</span><input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+      {error && <p className="warn" role="alert">{error}</p>}
+      <button type="submit" className="btn primary big" disabled={busy}>{busy ? 'Signing in…' : 'Sign in to the review console'}</button>
+    </form>
   );
 }
