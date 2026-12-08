@@ -5,7 +5,7 @@ import { morph } from '../motion.js';
 const SignUp = lazy(() => import('./SignUp.jsx'));
 const BizApply = lazy(() => import('./BizApply.jsx'));
 const ApplicationStatus = lazy(() => import('./BizApply.jsx').then((m) => ({ default: m.ApplicationStatus })));
-import { appForEmail } from '../applications.js';
+import { appForEmail, fetchMyApplication } from '../applications.js';
 import { hasBackend, signIn, signOut } from '../backend.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,7 +39,10 @@ export default function Entry({ onSignIn }) {
   const [mode, setMode] = useState('signin'); // signin | signup | apply | status | staff
   const [app, setApp] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [account, setAccount] = useState(null); // a signed-in account applying for a business
   const go = (m) => morph(() => { setMode(m); setError(''); }, 'panel');
+  // Back to sign-in from an application: a signed-in applicant isn't a business yet, so sign out.
+  const leave = () => { if (account) { signOut().catch(() => {}); setAccount(null); } setApp(null); go('signin'); };
 
   const pick = (r) => r !== role && morph(() => { setRole(r); setError(''); }, 'seg');
 
@@ -48,12 +51,18 @@ export default function Entry({ onSignIn }) {
     const mail = email.trim().toLowerCase();
     if (!EMAIL.test(mail)) return setError('Enter a valid email address.');
     if (password.length < 6) return setError('Password must be at least 6 characters.');
-    // Runners and coaches have real accounts once the backend is set up. Businesses still use
-    // the prototype sign-in until their applications move to the server too.
-    if (hasBackend && role !== 'business') {
+    // Real accounts once the backend is set up. On the Business tab, an account that isn't an
+    // approved business sees its application, or can start one.
+    if (hasBackend) {
       setBusy(true);
       signIn(mail, password)
-        .then((s) => onSignIn(s))
+        .then(async (s) => {
+          if (role !== 'business' || s.role === 'business' || s.role === 'admin') return onSignIn(s);
+          const a = await fetchMyApplication();
+          setBusy(false);
+          setAccount(s);
+          if (a) { setApp(a); go('status'); } else { setApp(null); go('apply'); }
+        })
         .catch((err) => { setError(err.message); setBusy(false); });
       return;
     }
@@ -104,8 +113,8 @@ export default function Entry({ onSignIn }) {
       <section className="entry-panel">
         <Suspense fallback={<div className="entry-card muted">Loading…</div>}>
         {mode === 'signup' ? <SignUp onCreate={onSignIn} onBack={() => go('signin')} />
-          : mode === 'apply' ? <BizApply key={app?.id ?? 'new'} existing={app} onBack={() => { setApp(null); go('signin'); }} />
-          : mode === 'status' && app ? <ApplicationStatus app={app} onBack={() => { setApp(null); go('signin'); }} onEdit={() => go('apply')} />
+          : mode === 'apply' ? <BizApply key={app?.id ?? 'new'} existing={app} account={account} onAccount={setAccount} onBack={leave} />
+          : mode === 'status' && app ? <ApplicationStatus app={app} onBack={leave} onEdit={() => go('apply')} />
           : mode === 'staff' && hasBackend ? <StaffSignIn onSignIn={onSignIn} onBack={() => go('signin')} />
           : mode === 'staff' ? (
             <div className="entry-card">
@@ -139,7 +148,7 @@ export default function Entry({ onSignIn }) {
             <span className="field-label">Password</span>
             <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" />
           </label>
-          {role === 'business' && (
+          {role === 'business' && !hasBackend && (
             <label className="field">
               <span className="field-label">Sample venue <span className="muted">· demo only</span></span>
               <select value={venue} onChange={(e) => setVenue(e.target.value)}>
@@ -163,7 +172,7 @@ export default function Entry({ onSignIn }) {
           )}
           <button type="button" className="btn ghost" onClick={demo}>{role === 'business' ? 'Try the demo business' : role === 'coach' ? 'Try the demo coach' : 'Try the demo account'}</button>
           <p className="muted small entry-note">{hasBackend
-            ? role === 'business' ? 'Business sign-in is still a demo: any email and a 6+ character password opens a sample venue.' : 'Demo accounts stay on this device and aren’t saved anywhere.'
+            ? 'Demo accounts stay on this device and aren’t saved anywhere.'
             : 'Prototype: there are no real accounts yet. Any email and a 6+ character password signs you in on this device.'} <button type="button" className="linkish" onClick={() => go('staff')}>RŌUTE staff</button></p>
         </form>
         )}

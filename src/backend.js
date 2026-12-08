@@ -37,7 +37,13 @@ function sessionFrom(user, p) {
 async function profileSession(sb, user) {
   const { data, error } = await sb.from('profiles').select('role, name, city, coach_id, details, created_at').eq('id', user.id).single();
   if (error) throw friendly(error);
-  return sessionFrom(user, data);
+  const s = sessionFrom(user, data);
+  // A business account opens its own venue's dashboard.
+  if (s.role === 'business') {
+    const { data: app } = await sb.from('applications').select('venue_id, data').eq('owner', user.id).maybeSingle();
+    if (app?.venue_id) Object.assign(s, { businessId: app.venue_id, city: app.data?.city ?? s.city });
+  }
+  return s;
 }
 
 /** Plain-language versions of the errors people are likely to hit. */

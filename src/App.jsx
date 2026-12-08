@@ -14,6 +14,7 @@ import { consumeInitialRedirect } from './integrations/oauth.js';
 import { CITY_LIST, DEFAULT_CITY, getCity } from './data.js';
 import { useStored, read } from './store.js';
 import { hasBackend, currentSession, onSignedOut, saveProfile, signOut } from './backend.js';
+import { syncVenues } from './applications.js';
 
 // Pages other than Discover load the first time they're opened, so the first screen arrives sooner.
 const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
@@ -58,6 +59,9 @@ function readHash() {
 
 export default function App() {
   const [session, setSession] = useStored('session', null);
+  // Approved partner venues come from the server; subscribing re-renders the map when they arrive.
+  useStored('approvedVenues', []);
+  useEffect(() => { syncVenues(); }, []);
   // With real accounts, the stored session is only a copy: check it against Supabase on load,
   // and drop it if the sign-in ended. Demo sessions (no uid) stay on this device as before.
   useEffect(() => {
