@@ -142,7 +142,6 @@ export default function You({ city }) {
           <li>Advanced route customisation and saved collections</li>
           <li>Members-only social events</li>
           <li>Travel mode: plan routes in a new city before you land</li>
-          <li>Live location sharing and safety check-ins</li>
           <li>Training insights</li>
         </ul>
         <button className="btn primary">Try free for 14 days</button>

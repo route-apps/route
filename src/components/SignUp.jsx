@@ -177,7 +177,7 @@ export default function SignUp({ onCreate, onBack }) {
           </div>
           <fieldset className="field-group">
             <legend className="field-label">Emergency contact <span className="muted">· optional</span></legend>
-            <p className="muted small">Used only for safety check-ins during a run, if you turn them on.</p>
+            <p className="muted small">Saved to your profile only. RŌUTE doesn't contact them or send alerts yet.</p>
             <div className="grid2">
               <label className="field"><span className="field-label">Name</span><input value={d.emergencyName} maxLength={60} onChange={(e) => set({ emergencyName: e.target.value })} /></label>
               <label className="field"><span className="field-label">Phone</span><input type="tel" value={d.emergencyPhone} onChange={(e) => set({ emergencyPhone: e.target.value })} /></label>
