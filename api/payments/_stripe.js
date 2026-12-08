@@ -34,6 +34,23 @@ export async function stripe(path, { method = 'GET', body, idempotencyKey } = {}
   return j;
 }
 
+// Stripe's v2 APIs (used for connected accounts) take and return JSON and need a newer version.
+const API_VERSION_V2 = '2026-11-18.endive';
+export async function stripeV2(path, { method = 'GET', body } = {}) {
+  const r = await fetch(`https://api.stripe.com/v2${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${stripeKey()}`,
+      'Stripe-Version': API_VERSION_V2,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || 'Stripe request failed'), { status: r.status });
+  return j;
+}
+
 export function send(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
