@@ -214,7 +214,7 @@ export function AccountPage({ session, onUpdate, venue }) {
             <div className="grid2">
               <label className="field"><span className="field-label">Phone <span className="muted">· optional</span></span><input type="tel" value={d.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
             </div>
-            <p className="muted small">Emergency contact, used only for safety check-ins during a run.</p>
+            <p className="muted small">Emergency contact. Saved to your profile only. RŌUTE doesn't contact them or send alerts yet.</p>
             <div className="grid2">
               <label className="field"><span className="field-label">Emergency contact name</span><input value={d.emergencyName} maxLength={60} onChange={(e) => set({ emergencyName: e.target.value })} /></label>
               <label className="field"><span className="field-label">Their phone</span><input type="tel" value={d.emergencyPhone} onChange={(e) => set({ emergencyPhone: e.target.value })} /></label>
