@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { fmtKm, fmtDuration, fmtPace, nearestOnPath, hav } from '../geo.js';
 import { useStored } from '../store.js';
+import { addRun } from '../activity.js';
 import { Badge } from './ui.jsx';
 import { useSettings } from './Profile.jsx';
 import { buildCues, splitLine } from '../guide.js';
@@ -22,7 +23,6 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
   const [feed, setFeed] = useState([]);
   const [reward, setReward] = useState(null);
   const [checkin, setCheckin] = useState(prefs.mode === 'explore');
-  const [, setHistory] = useStored('history', []);
   const [, setVisits] = useStored('gpsVisits', {});
   const [, setDemoVisits] = useStored('demoVisits', {});
   const [session] = useStored('session', null);
@@ -123,7 +123,7 @@ export default function ActiveRun({ route, progress, setProgress, onExit, places
       dest: route.dest?.name ?? null, destId: route.dest?.id ?? null, distance: route.distance,
       minutes: elapsed || route.minutes, gain: route.gain, kcal: route.kcal, verified, demo, mode: prefs.mode,
     };
-    setHistory((h) => [entry, ...h].slice(0, 50));
+    addRun(entry);
     if (route.dest && verified) setVisits((v) => ({ ...v, [route.dest.id]: (v[route.dest.id] ?? 0) + 1 }));
     if (route.dest && demo) setDemoVisits((v) => ({ ...v, [route.dest.id]: (v[route.dest.id] ?? 0) + 1 }));
     const offer = route.dest?.offer;

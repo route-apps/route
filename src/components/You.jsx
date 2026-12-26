@@ -1,11 +1,16 @@
+import { useState } from 'react';
 import { useStored } from '../store.js';
+import { clearRuns } from '../activity.js';
 import { fmtKm, fmtDuration, fmtPace } from '../geo.js';
 import { summarise } from '../integrations/strava.js';
 import { Trackers, useFeed } from './Connections.jsx';
 import { progressFor, useRatings, useConditions, useRecs } from '../community.js';
 
 export default function You({ city }) {
-  const [history, setHistory] = useStored('history', []);
+  const [history] = useStored('history', []);
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState('');
+  const clear = () => { setClearing(false); setClearError(''); clearRuns().catch((e) => setClearError(e.message)); };
   const [goal, setGoal] = useStored('goal', 20);
   const { feed } = useFeed();
   const tracked = feed?.activities ?? [];
@@ -93,7 +98,15 @@ export default function You({ city }) {
       </div>
       <p className="muted small kpi-note">{sourceNote} Pace is total moving time divided by total distance.</p>
 
-      <div className="section-head"><h2>History</h2>{history.length > 0 && <button className="btn ghost small" onClick={() => setHistory([])}>Clear</button>}</div>
+      <div className="section-head"><h2>History</h2>{history.length > 0 && !clearing && <button className="btn ghost small" onClick={() => setClearing(true)}>Clear</button>}</div>
+      {clearing && (
+        <div className="actions">
+          <span className="warn inline">This deletes every run, and can't be undone.</span>
+          <button type="button" className="btn small primary" onClick={clear}>Yes, clear history</button>
+          <button type="button" className="btn small ghost" onClick={() => setClearing(false)}>Cancel</button>
+        </div>
+      )}
+      {clearError && <p className="warn">{clearError}</p>}
       {history.length === 0 && <p className="muted">Complete a route and it shows up here, with any rewards you earned.</p>}
       <div className="history">
         {history.map((h) => (

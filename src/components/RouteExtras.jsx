@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { fmtKm, pointAt } from '../geo.js';
 import { morph } from '../motion.js';
 import { useStored } from '../store.js';
+import { addRating, addReport, clearReport, confirmReport } from '../activity.js';
 import {
   INTERESTS, RATING_TAGS, CONDITION_KINDS, RECOMMEND_AFTER, kindOf, favFrom, favKey, useFavs, useRatings, useConditions, useRecs,
   allRecs, canRecommend, newRec, newCondition, progressFor, activeConditions, conditionsOnRoute,
@@ -11,6 +12,15 @@ const when = (iso) => {
   const h = (Date.now() - new Date(iso)) / 3600000;
   return h < 1 ? 'just now' : h < 24 ? `${Math.round(h)} h ago` : `${Math.round(h / 24)} d ago`;
 };
+
+// What to say once a condition report has been sent, queued or turned down.
+const REPORT_NOTE = {
+  sent: 'Thanks. Other runners will see this, and we’ll steer routes around it.',
+  device: 'Thanks. We’ll steer your routes around it.',
+  waiting: 'Saved on this device. We’ll share it with other runners once we can reach RŌUTE.',
+  refused: 'We couldn’t accept that report. You may have sent too many today.',
+};
+const ReportNote = ({ result }) => (result ? <p className={`${result === 'refused' ? 'warn' : 'ok-note'} small`}>{REPORT_NOTE[result]}</p> : null);
 
 // ---------------- Planner page
 
@@ -163,25 +173,22 @@ export function RouteActions({ route, session }) {
 
 /** Reported conditions on and near this route, and a form to add one. */
 export function RouteConditions({ route, city }) {
-  const [list, setList] = useConditions();
+  const [list] = useConditions();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState('construction');
   const [note, setNote] = useState('');
   const [km, setKm] = useState(+(route.distance / 2).toFixed(1));
-  const [thanks, setThanks] = useState(false);
+  const [result, setResult] = useState(null);
   const onRoute = conditionsOnRoute(route, list, city.id);
   const elsewhere = activeConditions(list, city.id).filter((c) => c.trailId === route.trail.id && !onRoute.some((o) => o.id === c.id));
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const pos = pointAt(route.path, route.cum, km);
-    setList([newCondition({ city: city.id, trailId: route.trail.id, kind, note: note || kindOf(kind).label, pos }), ...list].slice(0, 100));
     setOpen(false);
     setNote('');
-    setThanks(true);
+    setResult(await addReport(newCondition({ city: city.id, trailId: route.trail.id, kind, note: note || kindOf(kind).label, pos })));
   };
-  const clear = (c) => setList(list.map((x) => (x.id === c.id ? { ...x, clearedAt: new Date().toISOString() } : x)));
-  const confirm = (c) => setList(list.map((x) => (x.id === c.id ? { ...x, confirms: (x.confirms ?? 0) + 1, confirmed: true } : x)));
 
   return (
     <section className="card conditions">
@@ -189,7 +196,8 @@ export function RouteConditions({ route, city }) {
       {!onRoute.length && !elsewhere.length && <p className="muted small">No construction, closures or other issues reported on this route.</p>}
       {[...onRoute.map((c) => ({ ...c, here: true })), ...elsewhere].map((c) => {
         const k = kindOf(c.kind);
-        const mine = list.some((x) => x.id === c.id);
+        // Your own reports you can clear; other runners' you can confirm. On-device ones allow both.
+        const known = list.some((x) => x.id === c.id);
         return (
           <div key={c.id} className={`cond ${c.block ? 'block' : ''}`}>
             <span className="cond-icon" aria-hidden="true">{k.icon}</span>
@@ -198,13 +206,13 @@ export function RouteConditions({ route, city }) {
               <p className="small">{c.note}</p>
               <p className="muted small">Reported by {c.by} · {when(c.at)}{c.confirms ? ` · ${c.confirms} confirmed` : ''}{c.sample ? ' · sample' : ''}</p>
             </div>
-            {mine && !c.confirmed && <button type="button" className="btn small ghost" onClick={() => confirm(c)}>Still there</button>}
-            {mine && <button type="button" className="btn small ghost" onClick={() => clear(c)}>Cleared</button>}
+            {known && c.mine !== true && !c.confirmed && <button type="button" className="btn small ghost" onClick={() => confirmReport(c.id)}>Still there</button>}
+            {known && c.mine !== false && <button type="button" className="btn small ghost" onClick={() => clearReport(c.id)}>Cleared</button>}
           </div>
         );
       })}
       {onRoute.some((c) => c.block) && <p className="warn small">This route passes a reported closure or construction. We’ve ranked other routes higher; tap “Another route” to see them.</p>}
-      {thanks && <p className="ok-note small">Thanks. Other runners will see this, and we’ll steer routes around it.</p>}
+      <ReportNote result={result} />
       {open ? (
         <form className="cond-form" onSubmit={submit}>
           <div className="chips">
@@ -217,7 +225,7 @@ export function RouteConditions({ route, city }) {
           <div className="ra-row"><button className="btn small primary" type="submit">Report</button><button type="button" className="btn small ghost" onClick={() => setOpen(false)}>Cancel</button></div>
         </form>
       ) : (
-        <button className="btn ghost small" onClick={() => { setOpen(true); setThanks(false); }}>Report a condition on this route</button>
+        <button className="btn ghost small" onClick={() => { setOpen(true); setResult(null); }}>Report a condition on this route</button>
       )}
     </section>
   );
@@ -234,12 +242,11 @@ export function YourRating({ route }) {
 // ---------------- During and after a run
 
 export function RateRoute({ route }) {
-  const [ratings, setRatings] = useRatings();
   const [stars, setStars] = useState(0);
   const [tags, setTags] = useState([]);
   const [done, setDone] = useState(false);
   const save = () => {
-    setRatings([{ trailId: route.trail.id, trailName: route.trail.name, destId: route.dest?.id ?? null, stars, tags, at: new Date().toISOString() }, ...ratings].slice(0, 200));
+    addRating({ trailId: route.trail.id, trailName: route.trail.name, destId: route.dest?.id ?? null, stars, tags, at: new Date().toISOString() });
     setDone(true);
   };
   if (done) return <section className="card"><h3>Thanks for rating</h3><p className="muted small">{stars >= 4 ? 'We’ll suggest more routes like this one.' : stars <= 2 ? 'We’ll suggest routes like this less often.' : 'Noted. It helps us tune your suggestions.'} +5 pts</p></section>;
@@ -262,20 +269,18 @@ export function RateRoute({ route }) {
 
 /** Quick report from wherever you are on the route. */
 export function ReportHere({ route, progress, city }) {
-  const [list, setList] = useConditions();
   const [open, setOpen] = useState(false);
-  const [sent, setSent] = useState('');
-  const report = (kind) => {
+  const [result, setResult] = useState(null);
+  const report = async (kind) => {
     const pos = pointAt(route.path, route.cum, progress);
-    setList([newCondition({ city: city.id, trailId: route.trail.id, kind, note: `${kindOf(kind).label} reported mid-route`, pos }), ...list].slice(0, 100));
-    setSent(`${kindOf(kind).label} reported at ${fmtKm(progress)}. Thanks!`);
     setOpen(false);
+    setResult(await addReport(newCondition({ city: city.id, trailId: route.trail.id, kind, note: `${kindOf(kind).label} reported mid-route`, pos })));
   };
   return (
     <section className="card">
       <div className="guide-top"><h3>Something wrong here?</h3><button type="button" className="btn small ghost" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Report'}</button></div>
       {open && <div className="chips">{CONDITION_KINDS.map((k) => <button type="button" key={k.id} className="chip" onClick={() => report(k.id)}>{k.icon} {k.label}</button>)}</div>}
-      {sent && <p className="ok-note small">{sent}</p>}
+      <ReportNote result={result} />
     </section>
   );
 }

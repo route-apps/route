@@ -15,6 +15,7 @@ import { CITY_LIST, DEFAULT_CITY, getCity } from './data.js';
 import { useStored, read } from './store.js';
 import { hasBackend, currentSession, onSignedOut, saveProfile, signOut } from './backend.js';
 import { syncVenues } from './applications.js';
+import { followActivity } from './activity.js';
 
 // Pages other than Discover load the first time they're opened, so the first screen arrives sooner.
 const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
@@ -74,6 +75,10 @@ export default function App() {
     onSignedOut(() => { if (read('session', null)?.uid) setSession(null); }).then((u) => { if (live) off = u; else u(); });
     return () => { live = false; off(); };
   }, []);
+
+  // Runs, ratings and condition reports follow the account, not the device.
+  const runner = session?.role === 'user' || session?.role === 'coach' ? session.uid : null;
+  useEffect(() => followActivity(runner), [runner]);
 
   if (!session || !ACCESS[session.role]) {
     return <Entry onSignIn={(s) => morph(() => { setSession({ since: new Date().toISOString(), ...s }); location.hash = `/${ACCESS[s.role][0]}`; window.scrollTo(0, 0); }, 'page')} />;
