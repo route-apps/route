@@ -1,5 +1,6 @@
 // Runner-made layers on top of the planner: favourites, ratings, route condition reports,
-// recommendations, interests and challenges. All of it lives on this device in the prototype.
+// recommendations, interests and challenges. For signed-in people, runs, ratings and condition reports
+// are saved to their account (see activity.js); everything else lives on this device.
 import { read, useStored } from './store.js';
 import { nearestOnPath } from './geo.js';
 
@@ -103,7 +104,7 @@ export function conditionsOnRoute(route, list, cityId) {
 }
 
 export function newCondition({ city, trailId, kind, note, pos, by }) {
-  return { id: uid(), city, trailId, kind, note: note.trim().slice(0, 140), pos, at: new Date().toISOString(), by: by ?? 'You', confirms: 0 };
+  return { id: crypto.randomUUID(), city, trailId, kind, note: note.trim().slice(0, 140), pos, at: new Date().toISOString(), by: by ?? 'You', confirms: 0 };
 }
 
 // ---------------- Recommendations from runners
@@ -164,7 +165,8 @@ export function progressFor({ history, ratings, conditions, recs, city }) {
     seenTrails.add(h.trail);
     if (h.destId) seenPlaces.add(h.destId);
   }
-  const mine = conditions.filter((c) => !c.sample);
+  // Shared reports include other runners'; only your own earn points.
+  const mine = conditions.filter((c) => !c.sample && c.mine !== false);
   const myRecs = recs.filter((r) => !r.sample);
   points += ratings.length * 5 + mine.length * 10 + myRecs.length * 20;
 

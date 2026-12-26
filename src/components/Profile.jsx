@@ -367,18 +367,20 @@ export function HelpPage({ session }) {
 export function PrivacyPage({ onClearData }) {
   const [confirm, setConfirm] = useState(false);
   return (
-    <Shell eyebrow="Account" title="Privacy & data" lede="Everything this prototype knows about you is stored in this browser.">
+    <Shell eyebrow="Account" title="Privacy & data" lede="What’s kept in your RŌUTE account, and what stays in this browser.">
       <section className="card">
         <ul className="plain-list">
-          <li><b>Location</b> is used on this device to plan and follow routes. It is never uploaded.</li>
-          <li><b>Activity history</b>, goals and clubs are saved in this browser.</li>
+          <li><b>Location</b> is used on this device to plan and follow routes. Your GPS track is never uploaded.</li>
+          <li><b>Runs and route ratings</b> are saved to your account when you're signed in: the trail, where you finished, time, distance and your rating. Only you can see them.</li>
+          <li><b>Condition reports</b> are shared with signed-in runners: what you reported, your note, the spot on the route and when. Your name isn't shown.</li>
+          <li><b>Goals, favourites and clubs</b> are saved in this browser.</li>
           <li><b>Connected apps</b> (Strava, Spotify, Apple Music) keep their sign-in tokens in this browser. Disconnect them any time in Connected apps.</li>
           <li><b>Passwords</b> are never stored.</li>
         </ul>
       </section>
       <section className="card">
         <h3>Clear my data</h3>
-        <p className="muted small">Removes your history, settings, connected apps and sign-in from this browser.</p>
+        <p className="muted small">Removes your history, settings, connected apps and sign-in from this browser. Runs, ratings and reports saved to your account stay there; you can delete your runs with Clear on the You page.</p>
         {!confirm
           ? <button type="button" className="btn" onClick={() => setConfirm(true)}>Clear my data…</button>
           : (
